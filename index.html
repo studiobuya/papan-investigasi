@@ -1,0 +1,3509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASSA | Papan Investigasi Unit Khusus</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font sistem dipakai agar teks tetap tajam, konsisten, dan mudah dibaca -->
+  <!-- html2canvas untuk Ekspor Snapshot Papan -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- Leaflet CSS & JS untuk Peta Taktis Interaktif -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      --font-ui: 'Segoe UI', Arial, sans-serif;
+      --font-typewriter: 'Segoe UI', Arial, sans-serif;
+      --font-hand: 'Segoe UI', Arial, sans-serif;
+      --font-marker: 'Segoe UI', Arial, sans-serif;
+      --font-mono: 'Consolas', 'Courier New', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-ui);
+      overflow: hidden;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+      background-color: #120f0d;
+      color: #e7e2d8;
+    }
+
+    .font-typewriter { font-family: var(--font-typewriter); }
+    .font-hand { font-family: var(--font-hand); }
+    .font-marker { font-family: var(--font-marker); }
+    .font-mono-tech { font-family: var(--font-mono); }
+
+    /* Font kartu dan catatan dibuat tegas agar tidak bergantung pada gaya tulisan */
+    .font-typewriter,
+    .font-hand {
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .font-mono-tech {
+      letter-spacing: 0.025em;
+    }
+
+    /* =========================================================================
+       PERMUKAAN PAPAN GABUS (TACTILE CORKBOARD) & MEJA SINAR KAMAR GELAP
+       ========================================================================= */
+    .surface-cork {
+      background-color: #8f6239;
+      background-image:
+        radial-gradient(rgba(45, 25, 10, 0.36) 1.2px, transparent 0),
+        radial-gradient(rgba(235, 195, 145, 0.22) 1px, transparent 0),
+        radial-gradient(rgba(62, 36, 14, 0.28) 2.2px, transparent 0),
+        repeating-linear-gradient(45deg, rgba(0,0,0,0.03) 0px, rgba(0,0,0,0.03) 2px, transparent 2px, transparent 6px);
+      background-size: 22px 22px, 29px 29px, 43px 43px, 12px 12px;
+      background-position: 0 0, 9px 13px, 17px 5px, 0 0;
+    }
+
+    .surface-darkroom {
+      background-color: #130b0b;
+      background-image:
+        linear-gradient(to right, rgba(220, 38, 38, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(220, 38, 38, 0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(220, 38, 38, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(220, 38, 38, 0.05) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    }
+
+    /* Sorotan Lampu Meja (Desk Lamp Spotlight) & Vignet Gelap Pinggiran */
+    .desk-lamp-overlay {
+      background: radial-gradient(circle at 50% 48%, rgba(255, 236, 195, 0.14) 0%, rgba(20, 14, 10, 0.28) 58%, rgba(8, 6, 4, 0.78) 100%);
+      pointer-events: none;
+    }
+    .darkroom-lamp-overlay {
+      background: radial-gradient(circle at 50% 48%, rgba(220, 38, 38, 0.12) 0%, rgba(12, 5, 5, 0.5) 60%, rgba(4, 2, 2, 0.88) 100%);
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       HUD MEJA FORENSIK: MAP MANILA, BAKI KAYU/LOGAM, CLIPBOARD
+       ========================================================================= */
+    .manila-tab {
+      background: linear-gradient(180deg, #dfd0b2 0%, #cbb894 100%);
+      color: #261e15;
+      border-bottom: 2px solid #9c8660;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+
+    .label-maker-strip {
+      background-color: #18181b;
+      color: #f4f4f5;
+      letter-spacing: 0.14em;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 4px rgba(0,0,0,0.6);
+      border: 1px solid #3f3f46;
+    }
+
+    .detective-tray {
+      background: linear-gradient(180deg, #2b231d 0%, #1b1511 100%);
+      border: 1px solid #4a3c31;
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 224, 185, 0.14),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .clipboard-board {
+      background: linear-gradient(145deg, #4b3624 0%, #332316 100%);
+      border: 2px solid #24170e;
+      box-shadow: -12px 0 35px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+
+    .lined-paper {
+      background-color: #f6f1e3;
+      color: #1e1b18;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 27px,
+        rgba(59, 130, 246, 0.22) 28px
+      );
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    /* =========================================================================
+       KARTU FISIK DI ATAS PAPAN (POLAROID, BUKTI, POST-IT, LAPORAN, PETA)
+       ========================================================================= */
+    .evidence-item {
+      position: absolute;
+      transform-origin: center 12px;
+      cursor: grab;
+      transition: box-shadow 0.2s ease, opacity 0.35s ease, filter 0.35s ease;
+      will-change: left, top, transform;
+    }
+    .evidence-item:active {
+      cursor: grabbing;
+    }
+    .evidence-item.is-selected {
+      z-index: 45 !important;
+      filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.65));
+    }
+    .evidence-item.is-dimmed {
+      opacity: 0.16;
+      filter: grayscale(85%) brightness(0.6);
+    }
+
+    /* Pin Logam & Plastik 3D dengan Bayangan Jarum */
+    .forensic-pin {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #ff8a8a 0%, #dc2626 52%, #690f0f 100%);
+      box-shadow:
+        3px 7px 7px rgba(0, 0, 0, 0.68),
+        inset 0 2px 3px rgba(255, 255, 255, 0.55),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+      border: 1.5px solid #7f1d1d;
+      cursor: crosshair;
+      z-index: 30;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+    }
+    .forensic-pin::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      left: 5px;
+      width: 6px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.65);
+      transform: rotate(-25deg);
+    }
+    .forensic-pin:hover {
+      transform: scale(1.3);
+      box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.35), 4px 9px 10px rgba(0, 0, 0, 0.75);
+    }
+    .forensic-pin.pin-active-source {
+      background: radial-gradient(circle at 32% 28%, #fef08a 0%, #eab308 55%, #713f12 100%);
+      border-color: #ca8a04;
+      animation: pinBeacon 1s infinite;
+    }
+
+    @keyframes pinBeacon {
+      0%, 100% { transform: scale(1.25); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75); }
+      50% { transform: scale(1.42); box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+    }
+
+    /* Polaroid Frame & Glossy Photo Sheen */
+    .polaroid-card {
+      background: linear-gradient(165deg, #fbf9f3 0%, #efe9da 100%);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.52), 0 2px 5px rgba(0, 0, 0, 0.35);
+      border: 1px solid #d5ccb8;
+    }
+    .photo-gloss::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.03) 42%, transparent 43%);
+      pointer-events: none;
+    }
+
+    /* Stempel Tinta Karet (Rubber Ink Stamp) */
+    .rubber-stamp {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      border-width: 2.5px;
+      border-style: solid;
+      padding: 1px 6px;
+      text-transform: uppercase;
+      opacity: 0.88;
+      mix-blend-mode: multiply;
+    }
+
+    /* Animasi Coretan Spidol Merah (X) Saat Tereliminasi */
+    .red-x-stroke {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 0;
+      animation: drawMarkerX 0.45s ease-out forwards;
+    }
+    @keyframes drawMarkerX {
+      from { stroke-dashoffset: 120; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Selotip Kertas (Masking Tape) */
+    .masking-tape {
+      background: rgba(235, 222, 185, 0.78);
+      border-left: 1px dashed rgba(120, 100, 70, 0.35);
+      border-right: 1px dashed rgba(120, 100, 70, 0.35);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(1px);
+    }
+
+    /* Sticky Note dengan Efek Lengkungan Sudut Bawah */
+    .postit-note {
+      box-shadow: 2px 8px 16px rgba(0, 0, 0, 0.42);
+      position: relative;
+    }
+    .postit-note::before {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 22px;
+      height: 22px;
+      background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.14) 52%, rgba(255, 255, 255, 0.35) 100%);
+      pointer-events: none;
+    }
+
+    /* Kertas Dokumen Sobek & Tinta Sensor */
+    .dossier-sheet {
+      background-color: #f4efe2;
+      background-image:
+        radial-gradient(circle at 84% 22%, transparent 24px, rgba(110, 68, 32, 0.11) 26px, rgba(110, 68, 32, 0.16) 28px, transparent 30px),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 19px;
+      box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Benang Merah SVG */
+    .yarn-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 20px;
+      cursor: pointer;
+      pointer-events: stroke;
+    }
+    .yarn-thread {
+      fill: none;
+      stroke-linecap: round;
+      pointer-events: none;
+      transition: opacity 0.3s ease, stroke-width 0.18s ease;
+    }
+    .yarn-shadow {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.48);
+      stroke-linecap: round;
+      pointer-events: none;
+      filter: blur(2.5px);
+    }
+    .yarn-group:hover .yarn-thread {
+      stroke-width: 5px !important;
+      filter: drop-shadow(0 0 5px rgba(255, 230, 180, 0.7));
+    }
+    .yarn-group.is-dimmed {
+      opacity: 0.12;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(20, 15, 12, 0.4); }
+    ::-webkit-scrollbar-thumb { background: #6b5643; border-radius: 2px; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden">
+
+  <!-- =========================================================================
+       TOP HUD: MAP MANILA KASUS & LABEL MAKER UNIT FORENSIK
+       ========================================================================= -->
+  <header class="h-14 manila-tab px-3 sm:px-5 flex items-center justify-between z-50 shrink-0 relative">
+    <!-- Kiri: Laci Arsip & Identitas Berkas Kasus -->
+    <div class="flex items-center gap-3 min-w-0">
+      <button id="toggleDrawerBtn" title="Buka/Tutup Laci Arsip Kasus"
+        class="px-2.5 py-1.5 bg-[#2a2118] hover:bg-[#3d3023] text-[#efe6d5] rounded-sm border border-[#544332] shadow flex items-center gap-2 transition">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+        <span class="font-mono-tech text-[11px] font-bold tracking-wider hidden sm:inline">ARSIP</span>
+      </button>
+
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- Stempel Unit -->
+        <div class="hidden md:flex items-center gap-1.5 label-maker-strip px-2.5 py-1 rounded-sm text-[10px] font-mono-tech font-bold shrink-0">
+          <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+          <span>UNIT KRIMINAL // NOIR-OS</span>
+        </div>
+
+        <!-- Judul Kasus Editable Langsung di Atas Map Manila -->
+        <div class="flex items-center gap-2 min-w-0">
+          <input id="caseTitleInput" type="text" value="KASUS #94-882-B // PEMBUNUHAN DERMAGA TENGAH MALAM"
+            title="Klik untuk mengubah judul berkas kasus"
+            class="bg-transparent font-typewriter text-sm sm:text-base font-bold text-[#1f1810] border-b border-dashed border-[#7c6848] focus:border-solid focus:border-red-800 focus:outline-none w-48 sm:w-96 truncate px-1" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Kanan: Status Auto-Save, Mode Pencahayaan & Operasi Berkas -->
+    <div class="flex items-center gap-2">
+      <!-- Indikator LED Penyimpanan -->
+      <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-[#261e16]/10 border border-[#8f7a57] rounded-sm text-[10px] font-mono-tech text-[#3a2e21]">
+        <span id="ledIndicator" class="w-2 h-2 rounded-full bg-emerald-700"></span>
+        <span id="saveStatusText">TERSIMPAN OTOMATIS</span>
+      </div>
+
+      <!-- Tombol Mode Pencahayaan (Meja Gabus vs Kamar Gelap) -->
+      <button id="lampToggleBtn" onclick="toggleSurfaceMode()" title="Ganti Pencahayaan: Lampu Meja Gabus / Meja Sinar Kamar Gelap"
+        class="px-2.5 py-1.5 bg-[#2a2118] hover:bg-[#3d3023] text-[#efe6d5] rounded-sm border border-[#544332] text-[11px] font-mono-tech flex items-center gap-1.5 shadow transition">
+        <span id="lampDot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <span id="lampLabel" class="hidden sm:inline">MEJA GABUS</span>
+      </button>
+
+      <!-- Menu Operasi Berkas -->
+      <div class="relative">
+        <button id="caseOpsBtn" class="px-3 py-1.5 bg-[#7f1d1d] hover:bg-[#991b1b] text-amber-50 rounded-sm border border-red-950 text-[11px] font-mono-tech font-bold tracking-wider shadow flex items-center gap-1.5 transition">
+          <span>BERKAS</span>
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+
+        <div id="caseOpsMenu" class="hidden absolute right-0 mt-2 w-64 max-h-[75vh] overflow-y-auto bg-[#1e1813] border border-[#544332] shadow-2xl py-1.5 z-50 text-xs font-mono-tech text-[#e7e2d8]">
+          <button onclick="exportCaseJSON(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-amber-400">[↓]</span> Ekspor Berkas Kasus (.JSON)
+          </button>
+          <label class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5 cursor-pointer">
+            <span class="text-emerald-400">[↑]</span> Muat Berkas Kasus (.JSON)
+            <input type="file" accept=".json" class="hidden" onchange="importCaseJSON(event)" />
+          </label>
+          <button onclick="exportBoardSnapshot(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-sky-400">[◉]</span> Foto Papan Investigasi (.PNG)
+          </button>
+          <button onclick="printCaseReport(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-emerald-400">[PDF]</span> Cetak Laporan / Simpan PDF
+          </button>
+          <button onclick="openTimeline(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-amber-400">[T]</span> Linimasa Kejadian
+          </button>
+          <button onclick="openRelationshipGraph(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-red-400">[G]</span> Graf Hubungan
+          </button>
+          <button onclick="openCaseManager(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5">
+            <span class="text-sky-400">[K]</span> Kelola Banyak Kasus
+          </button>
+          <div class="my-1 border-t border-[#3b3026]"></div>
+          <button id="undoBoardBtn" onclick="undoBoardChange()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed">
+            <span class="text-amber-400">[↶]</span> Urungkan <span class="ml-auto">Ctrl+Z</span>
+          </button>
+          <button id="redoBoardBtn" onclick="redoBoardChange()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] flex items-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed">
+            <span class="text-amber-400">[↷]</span> Ulangi <span class="ml-auto">Ctrl+Y</span>
+          </button>
+          <div class="my-1 border-t border-[#3b3026]"></div>
+          <button onclick="loadDefaultMysteryCase(true); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-[#332920] text-amber-300 flex items-center gap-2.5">
+            <span>[★]</span> Muat Kasus: Dermaga Tengah Malam
+          </button>
+          <button onclick="confirmWipeBoard(); closeAllPopups()" class="w-full text-left px-3.5 py-2 hover:bg-red-950/70 text-red-400 flex items-center gap-2.5">
+            <span>[✕]</span> Bersihkan Meja / Kasus Baru
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       AREA KERJA UTAMA: LACI ARSIP KIRI + KANVAS PAPAN + CLIPBOARD INSPEKTOR KANAN
+       ========================================================================= -->
+  <div class="flex-1 flex relative overflow-hidden">
+
+    <!-- 1. LACI ARSIP MANILA SLIDE-OUT (LEFT FILING DRAWER) -->
+    <aside id="filingDrawer" class="w-72 sm:w-80 bg-[#1a1410]/95 border-r border-[#3d3024] flex flex-col z-40 transition-all duration-300 shrink-0 shadow-2xl">
+      <!-- Pencarian Indeks -->
+      <div class="p-3 bg-[#231b15] border-b border-[#3d3024] space-y-2.5">
+        <div class="relative">
+          <input id="drawerSearchInput" type="text" placeholder="Cari nama, kode, sumber, catatan..."
+            class="w-full bg-[#120e0b] border border-[#4a3b2c] rounded-sm pl-8 pr-2.5 py-1.5 text-xs font-typewriter text-[#efe6d5] placeholder-[#7c6a58] focus:outline-none focus:border-amber-500" />
+          <svg class="w-3.5 h-3.5 text-[#8c7864] absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        </div>
+
+        <!-- Tab Indeks Fisik -->
+        <div class="grid grid-cols-5 gap-1 pt-0.5">
+          <button onclick="setIndexTab('all')" data-tab="all" class="index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#dfd0b2] text-[#1f1810] border-b-2 border-red-700">SEMUA</button>
+          <button onclick="setIndexTab('suspect')" data-tab="suspect" class="index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#2c221a] text-[#b8a692] hover:bg-[#3a2d23]">ORANG</button>
+          <button onclick="setIndexTab('evidence')" data-tab="evidence" class="index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#2c221a] text-[#b8a692] hover:bg-[#3a2d23]">BUKTI</button>
+          <button onclick="setIndexTab('note')" data-tab="note" class="index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#2c221a] text-[#b8a692] hover:bg-[#3a2d23]">NOTA</button>
+          <button onclick="setIndexTab('connections')" data-tab="connections" class="index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#2c221a] text-[#b8a692] hover:bg-[#3a2d23]">BENANG</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1">
+          <input id="drawerSourceFilter" type="search" placeholder="Filter sumber..."
+            class="min-w-0 bg-[#120e0b] border border-[#4a3b2c] px-2 py-1 text-[10px] text-[#efe6d5] placeholder-[#7c6a58] focus:outline-none focus:border-amber-500" />
+          <select id="drawerConfidenceFilter" aria-label="Filter tingkat keyakinan"
+            class="min-w-0 bg-[#120e0b] border border-[#4a3b2c] px-1 py-1 text-[10px] text-[#efe6d5]">
+            <option value="all">Semua keyakinan</option>
+            <option value="low">Keyakinan rendah</option>
+            <option value="medium">Keyakinan sedang</option>
+            <option value="high">Keyakinan tinggi</option>
+          </select>
+        </div>
+        <select id="drawerVerificationFilter" aria-label="Filter status verifikasi"
+          class="w-full bg-[#120e0b] border border-[#4a3b2c] px-2 py-1 text-[10px] text-[#efe6d5]">
+          <option value="all">Semua status verifikasi</option>
+          <option value="verified">Terverifikasi</option>
+          <option value="unverified">Belum diverifikasi</option>
+        </select>
+        <div class="grid grid-cols-2 gap-1">
+          <input id="drawerDateFrom" type="date" aria-label="Tanggal kejadian dari"
+            class="min-w-0 bg-[#120e0b] border border-[#4a3b2c] px-1 py-1 text-[10px] text-[#efe6d5]" />
+          <input id="drawerDateTo" type="date" aria-label="Tanggal kejadian sampai"
+            class="min-w-0 bg-[#120e0b] border border-[#4a3b2c] px-1 py-1 text-[10px] text-[#efe6d5]" />
+        </div>
+        <button type="button" onclick="clearDrawerFilters()" class="w-full py-1 text-[10px] text-amber-300 border border-[#4a3b2c] hover:bg-[#332920]">HAPUS FILTER</button>
+      </div>
+
+      <!-- Counter Arsip -->
+      <div class="px-3 py-1.5 bg-[#140f0c] border-b border-[#33281e] flex justify-between text-[10px] font-mono-tech text-[#9e8b76]">
+        <span id="statsFilesText">0 DOKUMEN</span>
+        <span id="statsThreadsText">0 BENANG KAITAN</span>
+      </div>
+
+      <!-- Daftar Kartu Indeks -->
+      <div id="filingListContainer" class="flex-1 overflow-y-auto p-2.5 space-y-2">
+        <!-- Diisi dinamis oleh JS -->
+      </div>
+
+      <!-- Catatan Panduan Singkat -->
+      <div class="p-2.5 bg-[#140f0c] border-t border-[#33281e] text-[10px] font-mono-tech text-[#8a7763] leading-relaxed">
+        <div>• Klik <span class="text-red-400 font-bold">PIN MERAH</span> pada dua kartu untuk membentangkan benang kaitan.</div>
+        <div>• Klik garis benang untuk menempelkan label selotip.</div>
+      </div>
+    </aside>
+
+    <!-- 2. KANVAS MEJA INVESTIGASI UTAMA -->
+    <main id="boardViewport" class="flex-1 relative overflow-hidden surface-cork cursor-grab">
+      <!-- Pencahayaan Lampu Meja -->
+      <div id="lampLightingLayer" class="absolute inset-0 desk-lamp-overlay z-30"></div>
+
+      <!-- Banner Status Saat Menarik Benang -->
+      <div id="yarnConnectBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-[#1c1612]/95 border-2 border-red-600 text-amber-100 px-4 py-2 rounded-sm shadow-2xl flex items-center gap-3 text-xs font-mono-tech">
+        <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+        <span>PILIH <strong>PIN MERAH</strong> KARTU TUJUAN UNTUK MENGIKAT BENANG...</span>
+        <button onclick="cancelYarnMode()" class="px-2 py-0.5 bg-red-900/80 hover:bg-red-800 text-white border border-red-500">BATAL [ESC]</button>
+      </div>
+
+      <!-- Banner Mode Sorot / Loupe -->
+      <div id="spotlightBanner" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-[#1c1612]/95 border-2 border-amber-500 text-amber-200 px-4 py-2 rounded-sm shadow-2xl flex items-center gap-3 text-xs font-mono-tech">
+        <span><strong>MODE SOROT AKTIF:</strong> KLIK KARTU UNTUK MENGISOLASI JEJARING PETUNJUK</span>
+        <button onclick="toggleSpotlightMode()" class="px-2 py-0.5 bg-amber-700 hover:bg-amber-600 text-white">MATIKAN</button>
+      </div>
+
+      <!-- DUNIA KANVAS (4000 x 3000 px) -->
+      <div id="boardWorld" class="absolute top-0 left-0 w-[4000px] h-[3000px] origin-top-left" style="transform: translate(0px, 0px) scale(1);">
+        <!-- Layer Kartu Bukti -->
+        <div id="cardsLayer" class="absolute inset-0"></div>
+
+        <!-- Layer Benang Merah SVG -->
+        <svg id="stringsSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none z-20" xmlns="http://www.w3.org/2000/svg">
+          <g id="stringsContainer"></g>
+          <path id="livePreviewYarn" d="" fill="none" stroke="#dc2626" stroke-width="3.5" stroke-dasharray="8,5" stroke-linecap="round" class="hidden" />
+        </svg>
+      </div>
+
+      <!-- RADAR MINIMAP & KONTROL ZOOM (POJOK KANAN BAWAH) -->
+      <div class="hidden sm:flex flex-col gap-1.5 absolute bottom-4 right-4 z-40 bg-[#1a1410]/90 border border-[#4a3b2c] p-2 rounded-sm shadow-2xl backdrop-blur-sm">
+        <div class="flex items-center justify-between text-[9px] font-mono-tech text-[#a89580] px-0.5">
+          <span>RADAR SEKTOR</span>
+          <span id="zoomReadout">100%</span>
+        </div>
+        <!-- Mini Radar Canvas -->
+        <div id="minimapBox" onclick="jumpFromMinimap(event)" title="Klik untuk melompat ke area papan"
+          class="w-36 h-24 bg-[#120d0a] border border-[#3d3024] relative overflow-hidden cursor-crosshair">
+          <div id="minimapDots" class="absolute inset-0"></div>
+          <div id="minimapViewportRect" class="absolute border border-amber-400 bg-amber-400/10 pointer-events-none"></div>
+        </div>
+        <div class="flex items-center justify-between gap-1 pt-0.5">
+          <button onclick="adjustZoom(-0.12)" class="flex-1 py-1 bg-[#292019] hover:bg-[#3a2d23] text-xs font-mono-tech border border-[#4a3b2c]">-</button>
+          <button onclick="resetBoardView()" class="flex-1 py-1 bg-[#292019] hover:bg-[#3a2d23] text-[10px] font-mono-tech border border-[#4a3b2c]">PUSAT</button>
+          <button onclick="adjustZoom(0.12)" class="flex-1 py-1 bg-[#292019] hover:bg-[#3a2d23] text-xs font-mono-tech border border-[#4a3b2c]">+</button>
+        </div>
+      </div>
+
+      <!-- BAKI PERALATAN DETEKTIF MELAYANG (FLOATING WOODEN/METAL TRAY - BOTTOM CENTER) -->
+      <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-40 detective-tray px-2.5 sm:px-3.5 py-2 rounded-sm flex items-center gap-1.5 sm:gap-2.5 max-w-[95vw] overflow-x-auto">
+        <!-- Alat 1: Kamera Polaroid (Tersangka) -->
+        <button onclick="createNewArtifact('suspect')" title="Tambah Foto Polaroid Tersangka / Saksi"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-red-400 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">POLAROID</span>
+        </button>
+
+        <!-- Alat 2: Tag Barang Bukti -->
+        <button onclick="createNewArtifact('evidence')" title="Tambah Barang Bukti Forensik"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-amber-400 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">BUKTI</span>
+        </button>
+
+        <!-- Alat 3: Blok Post-it -->
+        <button onclick="createNewArtifact('note')" title="Tempel Catatan Post-it"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-yellow-300 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">POST-IT</span>
+        </button>
+
+        <!-- Alat 4: Lembar Mesin Tik / Laporan -->
+        <button onclick="createNewArtifact('document')" title="Tambah Laporan Forensik / Kliping Koran"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-stone-300 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">LAPORAN</span>
+        </button>
+
+        <!-- Alat 5: Peta Sektor TKP -->
+        <button onclick="createNewArtifact('map')" title="Tambah Peta Sektor Lokasi"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-emerald-400 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">PETA TKP</span>
+        </button>
+
+        <div class="w-px h-8 bg-[#4a3b2c] mx-0.5 shrink-0"></div>
+
+        <!-- Alat 6: Gulungan Benang Merah -->
+        <button id="yarnToolBtn" onclick="toggleYarnToolPrompt()" title="Tarik Benang Koneksi Antar Petunjuk"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#3a1515] hover:bg-[#4f1b1b] border border-red-800/80 transition shrink-0">
+          <svg class="w-5 h-5 text-red-500 group-hover:rotate-12 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-red-200">BENANG</span>
+        </button>
+
+        <!-- Alat 7: Kaca Pembesar / Lampu Sorot Fokus -->
+        <button id="spotlightToolBtn" onclick="toggleSpotlightMode()" title="Mode Sorot: Isolasi kartu terpilih beserta jejaring benangnya"
+          class="group flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-sm bg-[#241c16] hover:bg-[#362a21] border border-[#4f3f31] transition shrink-0">
+          <svg class="w-5 h-5 text-amber-300 group-hover:scale-110 transition" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <span class="text-[9px] font-mono-tech font-bold tracking-wider text-[#dfd4c5]">SOROT</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- 3. PAPAN JALAN INSPEKTOR KANAN (PHYSICAL CLIPBOARD INSPECTOR) -->
+    <aside id="inspectorClipboard" class="hidden w-80 sm:w-96 clipboard-board p-3 pt-4 flex flex-col z-40 shrink-0 relative">
+      <!-- Penjepit Logam Clipboard di Atas -->
+      <div class="w-28 h-5 mx-auto -mt-2 mb-1 bg-gradient-to-b from-zinc-300 via-zinc-400 to-zinc-600 rounded-t-md border border-zinc-700 shadow-md flex items-center justify-center">
+        <div class="w-12 h-1.5 bg-zinc-800 rounded-full"></div>
+      </div>
+
+      <!-- Lembar Kertas Bergaris di Atas Clipboard -->
+      <div class="flex-1 lined-paper rounded-xs p-4 overflow-y-auto flex flex-col justify-between relative">
+        <div>
+          <!-- Header Formulir Forensik -->
+          <div class="flex items-center justify-between border-b-2 border-stone-800 pb-1.5 mb-3">
+            <div>
+              <span class="text-[9px] font-mono-tech uppercase tracking-widest text-red-800 font-bold block">LEMBAR PEMERIKSAAN</span>
+              <h3 id="inspectorHeaderTitle" class="font-typewriter text-sm font-bold text-stone-900">DETAIL ARTEFAK</h3>
+            </div>
+            <button onclick="closeInspector()" title="Tutup Papan Inspektor" class="px-2 py-0.5 bg-stone-800 text-stone-100 text-xs font-mono-tech hover:bg-red-800 transition">
+              [X]
+            </button>
+          </div>
+
+          <!-- Form Edit Kartu -->
+          <form id="inspectorForm" onsubmit="applyInspectorChanges(event)" class="space-y-3 text-xs">
+            <input type="hidden" id="inspCardId" />
+
+            <!-- Nama / Judul -->
+            <div>
+              <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Judul / Identitas Subjek</label>
+              <input id="inspTitle" type="text" required
+                class="w-full bg-white/80 border border-stone-400 px-2.5 py-1.5 font-typewriter text-stone-900 focus:outline-none focus:border-red-700" />
+            </div>
+
+            <!-- Kontrol Khusus Tersangka -->
+            <div id="inspSuspectGroup" class="hidden space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Stempel Status</label>
+                  <select id="inspStatus" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 font-mono-tech text-[11px] text-stone-900">
+                    <option value="TERSANGKA">TERSANGKA</option>
+                    <option value="SAKSI KUNCI">SAKSI KUNCI</option>
+                    <option value="KORBAN">KORBAN</option>
+                    <option value="INFORMAN">INFORMAN</option>
+                    <option value="TERELIMINASI">TERELIMINASI (CORET X)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Sketsa Wajah</label>
+                  <select id="inspSuspectPreset" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 font-mono-tech text-[11px] text-stone-900">
+                    <option value="detective">Pria Bertopi Fedora</option>
+                    <option value="agent">Pria Kacamata Hitam</option>
+                    <option value="woman">Wanita Misterius</option>
+                    <option value="youngman">Pria Muda</option>
+                    <option value="silhouette">Siluet Anonim (?)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kontrol Khusus Barang Bukti -->
+            <div id="inspEvidenceGroup" class="hidden space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Nomor Ekshibit</label>
+                  <input id="inspCode" type="text" placeholder="EXH-04B"
+                    class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 font-mono-tech text-stone-900" />
+                </div>
+                <div>
+                  <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Ilustrasi Bukti</label>
+                  <select id="inspEvidencePreset" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 font-mono-tech text-[11px] text-stone-900">
+                    <option value="knife">Pisau Lipat Bernoda</option>
+                    <option value="gun">Revolver 9mm</option>
+                    <option value="fingerprint">Sidik Jari Forensik</option>
+                    <option value="outline">Garis Kapur TKP</option>
+                    <option value="nightbuilding">Foto Gedung Malam</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kontrol Khusus Post-it -->
+            <div id="inspNoteGroup" class="hidden space-y-2">
+              <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700">Warna Kertas Post-it</label>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="setInspNoteColor('yellow')" data-nc="yellow" class="insp-nc w-6 h-6 bg-[#f7e98e] border border-stone-500 shadow-sm"></button>
+                <button type="button" onclick="setInspNoteColor('pink')" data-nc="pink" class="insp-nc w-6 h-6 bg-[#f5b7c6] border border-stone-500 shadow-sm"></button>
+                <button type="button" onclick="setInspNoteColor('mint')" data-nc="mint" class="insp-nc w-6 h-6 bg-[#b8e6d0] border border-stone-500 shadow-sm"></button>
+              </div>
+              <input type="hidden" id="inspNoteColor" value="yellow" />
+            </div>
+
+            <!-- Kontrol Khusus Peta TKP -->
+            <div id="inspMapGroup" class="hidden">
+              <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Penanda Spidol Merah</label>
+              <select id="inspMapMarker" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 font-mono-tech text-[11px] text-stone-900">
+                <option value="both">Tanda Silang (X) & Lingkaran Target</option>
+                <option value="cross">Tanda Silang (X) Lokasi Jasad</option>
+                <option value="circle">Lingkaran Radius Pencarian</option>
+              </select>
+            </div>
+
+            <!-- Unggah Foto Asli dari Perangkat -->
+            <div id="inspUploadGroup">
+              <label class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-1">Lampiran Foto Kamera / Berkas</label>
+              <div class="flex items-center gap-2">
+                <label class="flex-1 px-2.5 py-1.5 bg-stone-800 hover:bg-stone-700 text-amber-100 font-mono-tech text-[10px] text-center cursor-pointer transition">
+                  UNGGAH FOTO DARI PERANGKAT
+                  <input type="file" accept="image/*" class="hidden" onchange="handleInspectorPhotoUpload(event)" />
+                </label>
+                <button type="button" onclick="removeInspectorPhoto()" class="px-2 py-1.5 bg-red-900/20 hover:bg-red-900/40 text-red-900 border border-red-800/40 font-mono-tech text-[10px]">
+                  HAPUS FOTO
+                </button>
+              </div>
+              <input type="hidden" id="inspImageUrl" />
+              <input type="hidden" id="inspImageHash" />
+              <div class="mt-1 flex items-center justify-between gap-2">
+                <span id="inspHashStatus" class="text-[9px] text-stone-600">Checksum belum dibuat</span>
+                <button type="button" onclick="verifyInspectorImageHash()" class="px-2 py-1 text-[9px] font-mono-tech text-amber-100 bg-stone-800 hover:bg-stone-700">HITUNG / VERIFIKASI SHA-256</button>
+              </div>
+            </div>
+
+            <!-- Catatan / Laporan -->
+            <div>
+              <div class="flex items-center justify-between mb-0.5">
+                <label class="font-mono-tech text-[10px] font-bold uppercase text-stone-700">Catatan Investigasi</label>
+                <button type="button" id="redactHelperBtn" onclick="insertRedactionBar()" class="hidden text-[9px] font-mono-tech bg-stone-900 text-white px-1.5 py-0.5 hover:bg-red-900">
+                  + SENSOR TINTA [█████]
+                </button>
+              </div>
+              <textarea id="inspDesc" rows="3"
+                class="w-full bg-white/80 border border-stone-400 px-2.5 py-1.5 font-typewriter text-xs text-stone-900 focus:outline-none focus:border-red-700"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 border-t border-stone-300 pt-2">
+              <div>
+                <label for="inspEventDate" class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Waktu Kejadian</label>
+                <input id="inspEventDate" type="datetime-local"
+                  class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 text-[11px] text-stone-900 focus:outline-none focus:border-red-700" />
+              </div>
+              <div>
+                <label for="inspConfidence" class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Keyakinan</label>
+                <select id="inspConfidence" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 text-[11px] text-stone-900">
+                  <option value="low">Rendah</option>
+                  <option value="medium">Sedang</option>
+                  <option value="high">Tinggi</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label for="inspVerification" class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Status Verifikasi Bukti</label>
+                <select id="inspVerification" class="w-full bg-white/80 border border-stone-400 px-2 py-1.5 text-[11px] text-stone-900">
+                  <option value="unverified">Belum diverifikasi</option>
+                  <option value="verified">Terverifikasi</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label for="inspSource" class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-0.5">Sumber Informasi</label>
+                <input id="inspSource" type="text" placeholder="Contoh: CCTV dermaga, saksi, laporan lab"
+                  class="w-full bg-white/80 border border-stone-400 px-2.5 py-1.5 text-[11px] text-stone-900 focus:outline-none focus:border-red-700" />
+              </div>
+            </div>
+
+            <!-- Sudut Kemiringan Fisik -->
+            <div>
+              <div class="flex justify-between font-mono-tech text-[10px] text-stone-700">
+                <span>KEMIRINGAN PIN</span>
+                <span id="inspTiltLabel">0°</span>
+              </div>
+              <input id="inspTilt" type="range" min="-8" max="8" step="0.5" value="0"
+                oninput="document.getElementById('inspTiltLabel').textContent = this.value + '°'"
+                class="w-full accent-red-800" />
+            </div>
+
+            <div class="pt-2 flex items-center gap-2 border-t border-stone-400">
+              <button type="submit" class="flex-1 py-2 bg-[#7f1d1d] hover:bg-[#991b1b] text-amber-50 font-mono-tech font-bold text-[11px] tracking-wider shadow">
+                STEMPEL & SIMPAN
+              </button>
+              <button type="button" onclick="deleteSelectedFromInspector()" class="px-3 py-2 bg-stone-800 hover:bg-red-950 text-red-300 font-mono-tech text-[11px]">
+                BUANG
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Daftar Benang yang Terhubung ke Kartu Ini -->
+        <div class="mt-4 pt-3 border-t-2 border-dashed border-stone-400">
+          <span class="block font-mono-tech text-[10px] font-bold uppercase text-stone-700 mb-1.5">JEJARING BENANG TERHUBUNG</span>
+          <div id="inspConnectedThreadsList" class="space-y-1.5 max-h-28 overflow-y-auto text-[11px]">
+            <!-- Diisi dinamis -->
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- =========================================================================
+       MODAL EDIT LABEL SELOTIP & WARNA BENANG
+       ========================================================================= -->
+  <div id="yarnEditModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <div class="bg-[#1e1813] border-2 border-[#5c4938] w-full max-w-md shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-[#3d3024] pb-2">
+        <h3 class="font-mono-tech text-xs font-bold tracking-widest text-amber-300 uppercase">LABEL SELOTIP & BENANG KAITAN</h3>
+        <button onclick="closeYarnModal()" class="text-stone-400 hover:text-white font-mono-tech">[X]</button>
+      </div>
+      <form onsubmit="saveYarnModal(event)" class="space-y-4 text-xs">
+        <input type="hidden" id="editYarnId" />
+        <div>
+          <label class="block font-mono-tech text-[10px] text-stone-300 uppercase mb-1">Tulisan pada Selotip Kertas (Masking Tape)</label>
+          <input id="yarnTapeLabelInput" type="text" placeholder="Contoh: ALIBI PATAH 22:13 / PEMILIK SENJATA"
+            class="w-full bg-[#120e0b] border border-[#5c4938] px-3 py-2 font-hand text-xl text-amber-100 focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label for="yarnTemporalOrder" class="block font-mono-tech text-[10px] text-stone-300 uppercase mb-1">Urutan Waktu (opsional)</label>
+          <select id="yarnTemporalOrder" class="w-full bg-[#120e0b] border border-[#5c4938] px-3 py-2 text-[11px] text-amber-100">
+            <option value="none">Tidak ditentukan</option>
+            <option value="from-before-to">Kartu pertama terjadi sebelum kartu kedua</option>
+            <option value="from-after-to">Kartu pertama terjadi setelah kartu kedua</option>
+          </select>
+          <p id="yarnTemporalHelp" class="mt-1 text-[9px] text-stone-400"></p>
+        </div>
+        <div>
+          <label class="block font-mono-tech text-[10px] text-stone-300 uppercase mb-1.5">Jenis Gulungan Benang</label>
+          <div class="grid grid-cols-2 gap-2 font-mono-tech text-[11px]">
+            <label class="flex items-center gap-2 p-2 bg-[#140f0c] border border-[#3d3024] cursor-pointer hover:border-red-600">
+              <input type="radio" name="yarnColorChoice" value="red" class="accent-red-600">
+              <span class="w-3 h-3 rounded-full bg-red-600"></span>
+              <span>Merah (Motif/Kriminal)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 bg-[#140f0c] border border-[#3d3024] cursor-pointer hover:border-amber-500">
+              <input type="radio" name="yarnColorChoice" value="amber" class="accent-amber-500">
+              <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+              <span>Kuning (Dugaan/Saksi)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 bg-[#140f0c] border border-[#3d3024] cursor-pointer hover:border-sky-500">
+              <input type="radio" name="yarnColorChoice" value="cobalt" class="accent-sky-500">
+              <span class="w-3 h-3 rounded-full bg-sky-500"></span>
+              <span>Biru (Intelijen/Waktu)</span>
+            </label>
+            <label class="flex items-center gap-2 p-2 bg-[#140f0c] border border-[#3d3024] cursor-pointer hover:border-emerald-500">
+              <input type="radio" name="yarnColorChoice" value="emerald" class="accent-emerald-500">
+              <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              <span>Hijau (Aliran Dana)</span>
+            </label>
+          </div>
+        </div>
+        <div class="pt-3 flex items-center justify-between border-t border-[#3d3024]">
+          <button type="button" onclick="cutYarnFromModal()" class="px-3 py-1.5 bg-red-950 hover:bg-red-900 text-red-300 border border-red-800 font-mono-tech text-[11px]">
+            GUNTING BENANG
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeYarnModal()" class="px-3 py-1.5 bg-[#2b221b] text-stone-300 font-mono-tech text-[11px]">BATAL</button>
+            <button type="submit" class="px-4 py-1.5 bg-amber-700 hover:bg-amber-600 text-white font-mono-tech font-bold text-[11px]">TEMPEL LABEL</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL KONFIRMASI KUSTOM (TANPA WINDOW.CONFIRM)
+       ========================================================================= -->
+  <div id="customConfirmModal" class="hidden fixed inset-0 bg-black/80 z-[80] flex items-center justify-center p-4">
+    <div class="bg-[#1e1813] border-2 border-red-900 w-full max-w-sm p-5 shadow-2xl space-y-4">
+      <h4 id="confirmBoxTitle" class="font-mono-tech text-xs font-bold tracking-widest text-red-400 uppercase">PERINGATAN PROTOKOL</h4>
+      <p id="confirmBoxBody" class="font-typewriter text-xs text-stone-200 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeCustomConfirm()" class="px-3 py-1.5 bg-[#2b221b] text-stone-300 font-mono-tech text-[11px]">BATAL</button>
+        <button id="confirmBoxActionBtn" class="px-4 py-1.5 bg-red-800 hover:bg-red-700 text-white font-mono-tech font-bold text-[11px]">EKSEKUSI</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="timelineModal" class="hidden fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+    <section class="w-full max-w-2xl max-h-[85vh] overflow-hidden bg-[#1e1813] border-2 border-[#5c4938] shadow-2xl flex flex-col">
+      <header class="flex items-center justify-between p-4 border-b border-[#3d3024]">
+        <div>
+          <h2 class="font-mono-tech text-sm font-bold text-amber-300">LINIMASA KEJADIAN</h2>
+          <p class="text-[11px] text-stone-400">Urutkan kartu berdasarkan waktu kejadian yang dicatat.</p>
+        </div>
+        <button onclick="closeTimeline()" class="font-mono-tech text-stone-300 hover:text-white" aria-label="Tutup linimasa">[X]</button>
+      </header>
+      <div id="timelineWarnings" class="hidden mx-4 mt-3 p-3 border border-amber-600 bg-amber-950/40 text-[11px] text-amber-100 space-y-1"></div>
+      <div id="timelineEntries" class="p-4 overflow-y-auto space-y-2"></div>
+    </section>
+  </div>
+
+  <div id="caseManagerModal" class="hidden fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+    <section class="w-full max-w-3xl max-h-[90vh] overflow-hidden bg-[#1e1813] border-2 border-[#5c4938] shadow-2xl flex flex-col">
+      <header class="flex items-center justify-between p-4 border-b border-[#3d3024]">
+        <div>
+          <h2 class="font-mono-tech text-sm font-bold text-sky-300">ARSIP KASUS LOKAL</h2>
+          <p class="text-[11px] text-stone-400">Kasus disimpan pada browser dan perangkat ini.</p>
+        </div>
+        <button onclick="closeCaseManager()" class="font-mono-tech text-stone-300 hover:text-white" aria-label="Tutup pengelola kasus">[X]</button>
+      </header>
+      <form onsubmit="createCaseFromForm(event)" class="p-3 flex gap-2 border-b border-[#3d3024]">
+        <input id="newCaseTitle" type="text" maxlength="120" required placeholder="Nama kasus baru"
+          class="flex-1 min-w-0 bg-[#120e0b] border border-[#5c4938] px-3 py-2 text-xs text-stone-100 focus:outline-none focus:border-amber-500" />
+        <button type="submit" class="px-3 py-2 bg-amber-700 hover:bg-amber-600 text-white font-mono-tech text-[10px] font-bold">BUAT KASUS</button>
+      </form>
+      <div id="caseManagerEntries" class="p-3 overflow-y-auto space-y-2"></div>
+    </section>
+  </div>
+
+  <div id="auditModal" class="hidden fixed inset-0 bg-black/80 z-[70] flex items-center justify-center p-4">
+    <section class="w-full max-w-2xl max-h-[85vh] overflow-hidden bg-[#1e1813] border-2 border-[#5c4938] shadow-2xl flex flex-col">
+      <header class="flex items-center justify-between p-4 border-b border-[#3d3024]">
+        <div>
+          <h2 id="auditModalTitle" class="font-mono-tech text-sm font-bold text-amber-300">JEJAK PERUBAHAN</h2>
+          <p class="text-[11px] text-stone-400">Riwayat aktivitas kasus ini.</p>
+        </div>
+        <button onclick="closeAuditTrail()" class="font-mono-tech text-stone-300 hover:text-white" aria-label="Tutup jejak perubahan">[X]</button>
+      </header>
+      <div id="auditEntries" class="p-4 overflow-y-auto space-y-2"></div>
+    </section>
+  </div>
+
+  <div id="graphModal" class="hidden fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4">
+    <section class="w-full max-w-5xl max-h-[90vh] overflow-hidden bg-[#1e1813] border-2 border-[#5c4938] shadow-2xl flex flex-col">
+      <header class="flex items-center justify-between p-4 border-b border-[#3d3024]">
+        <div>
+          <h2 class="font-mono-tech text-sm font-bold text-red-300">GRAF HUBUNGAN</h2>
+          <p class="text-[11px] text-stone-400">Pilih simpul untuk membuka detail kartu.</p>
+        </div>
+        <button onclick="closeRelationshipGraph()" class="font-mono-tech text-stone-300 hover:text-white" aria-label="Tutup graf">[X]</button>
+      </header>
+      <div id="relationshipGraph" class="overflow-auto p-3"></div>
+    </section>
+  </div>
+
+  <!-- TOAST NOTIFIKASI GAYA MESIN LABEL -->
+  <div id="toastStack" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-1.5 pointer-events-none"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * NOIR-CASE OS // ENGINE PAPAN INVESTIGASI FORENSIK
+     * ============================================================================
+     */
+    const DATABASE_NAME = "noircase_os";
+    const DATABASE_VERSION = 1;
+    const DATABASE_STORE = "cases";
+    const DATABASE_RECORD_ID = "main-board";
+    const APP_META_RECORD_ID = "app-meta";
+    const LEGACY_STORAGE_KEY = "noircase_os_board_v2";
+    const HISTORY_LIMIT = 10;
+    const AUDIT_LIMIT = 500;
+    let databasePromise;
+    let saveQueue = Promise.resolve();
+    let undoStack = [];
+    let redoStack = [];
+    let lastHistorySnapshot = null;
+    let activeCaseId = DATABASE_RECORD_ID;
+    let caseRecords = [];
+    let auditTrail = [];
+    let drawerFilters = {
+      source: "",
+      confidence: "all",
+      verification: "all",
+      dateFrom: "",
+      dateTo: ""
+    };
+
+    let boardState = {
+      caseTitle: "KASUS #94-882-B // PEMBUNUHAN DERMAGA TENGAH MALAM",
+      surface: "cork", // 'cork' | 'darkroom'
+      cards: [],
+      connections: [],
+      viewport: { x: 45, y: 25, scale: 0.9 }
+    };
+
+    let ui = {
+      selectedCardId: null,
+      spotlightMode: false,
+      connectingFromId: null,
+      activeIndexTab: "all",
+      searchQuery: "",
+      isPanning: false,
+      panOrigin: { x: 0, y: 0 },
+      draggingCardId: null,
+      dragOffset: { x: 0, y: 0 },
+      topZIndex: 30,
+      leafletInstances: {}
+    };
+
+    const YARN_STYLES = {
+      red: { stroke: "#c81e1e", name: "Merah" },
+      amber: { stroke: "#d97706", name: "Kuning" },
+      cobalt: { stroke: "#0284c7", name: "Biru" },
+      emerald: { stroke: "#059669", name: "Hijau" }
+    };
+
+    const POSTIT_THEMES = {
+      yellow: "bg-[#f7e98e] text-[#221d12] border-[#d6c563]",
+      pink: "bg-[#f5b7c6] text-[#261419] border-[#d48e9f]",
+      mint: "bg-[#b8e6d0] text-[#11241b] border-[#8ec2a9]"
+    };
+
+    /**
+     * ============================================================================
+     * ILUSTRASI VEKTOR NOIR PROSEDURAL (POTRET & BARANG BUKTI)
+     * ============================================================================
+     */
+    function buildNoirVectorArt(preset) {
+      switch (preset) {
+        case "detective":
+          return `<svg viewBox="0 0 140 140" class="w-full h-full">
+            <rect width="140" height="140" fill="#292524"/>
+            <circle cx="70" cy="65" r="52" fill="#44403c" opacity="0.55"/>
+            <path d="M26 140 C26 102, 114 102, 114 140" fill="#1c1917"/>
+            <path d="M52 102 L70 130 L88 102" fill="#e7e5e4"/>
+            <path d="M67 107 L73 107 L71 130 L69 130 Z" fill="#991b1b"/>
+            <circle cx="70" cy="72" r="24" fill="#d6b494"/>
+            <path d="M46 72 Q70 86 94 72 L94 82 Q70 98 46 82 Z" fill="#a88463" opacity="0.55"/>
+            <rect x="49" y="63" width="18" height="9" rx="1.5" fill="#09090b"/>
+            <rect x="73" y="63" width="18" height="9" rx="1.5" fill="#09090b"/>
+            <line x1="67" y1="66" x2="73" y2="66" stroke="#09090b" stroke-width="2.5"/>
+            <path d="M59 84 Q70 79 81 84" stroke="#291d12" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <ellipse cx="70" cy="50" rx="44" ry="8" fill="#451a03"/>
+            <path d="M44 50 L50 24 Q70 19 90 24 L96 50 Z" fill="#5c2407"/>
+          </svg>`;
+        case "agent":
+          return `<svg viewBox="0 0 140 140" class="w-full h-full">
+            <rect width="140" height="140" fill="#1e293b"/>
+            <path d="M24 140 C24 100, 116 100, 116 140" fill="#0f172a"/>
+            <circle cx="70" cy="70" r="26" fill="#cfa882"/>
+            <path d="M44 60 Q46 34 70 34 Q94 34 96 60 Q82 48 70 50 Q56 48 44 60 Z" fill="#271a12"/>
+            <rect x="48" y="62" width="19" height="9" rx="1" fill="#090d16"/>
+            <rect x="73" y="62" width="19" height="9" rx="1" fill="#090d16"/>
+            <line x1="67" y1="65" x2="73" y2="65" stroke="#090d16" stroke-width="2.5"/>
+            <line x1="61" y1="84" x2="79" y2="83" stroke="#5c2d16" stroke-width="2.5"/>
+          </svg>`;
+        case "woman":
+          return `<svg viewBox="0 0 140 140" class="w-full h-full">
+            <rect width="140" height="140" fill="#272024"/>
+            <path d="M40 76 Q35 34 70 32 Q105 34 100 76 L106 112 L34 112 Z" fill="#3b1712"/>
+            <path d="M30 140 C30 104, 110 104, 110 140" fill="#4c1d3d"/>
+            <circle cx="70" cy="70" r="23" fill="#dec0a4"/>
+            <circle cx="60" cy="66" r="2.8" fill="#1c1917"/>
+            <circle cx="80" cy="66" r="2.8" fill="#1c1917"/>
+            <path d="M62 82 Q70 87 78 82" stroke="#9f1239" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+          </svg>`;
+        case "youngman":
+          return `<svg viewBox="0 0 140 140" class="w-full h-full">
+            <rect width="140" height="140" fill="#262626"/>
+            <path d="M28 140 C28 102, 112 102, 112 140" fill="#571919"/>
+            <circle cx="70" cy="72" r="24" fill="#d4af8c"/>
+            <path d="M45 64 Q50 36 72 36 Q95 36 95 64 Q83 51 70 52 Q56 51 45 64 Z" fill="#4a2511"/>
+            <circle cx="61" cy="68" r="2.6" fill="#171717"/>
+            <circle cx="79" cy="68" r="2.6" fill="#171717"/>
+            <line x1="62" y1="84" x2="78" y2="83" stroke="#4a2511" stroke-width="2.5"/>
+          </svg>`;
+        case "silhouette":
+          return `<svg viewBox="0 0 140 140" class="w-full h-full">
+            <rect width="140" height="140" fill="#0c0a09"/>
+            <circle cx="70" cy="56" r="25" fill="#292524"/>
+            <path d="M24 140 C24 96, 116 96, 116 140" fill="#292524"/>
+            <text x="70" y="72" text-anchor="middle" fill="#a8a29e" font-family="Special Elite, monospace" font-size="38">?</text>
+          </svg>`;
+        case "knife":
+          return `<svg viewBox="0 0 180 120" class="w-full h-full">
+            <rect width="180" height="120" fill="#171412"/>
+            <g transform="rotate(-28 90 60)">
+              <rect x="22" y="52" width="48" height="15" rx="3" fill="#5c2d16" stroke="#291206" stroke-width="2"/>
+              <path d="M70 51 L152 51 Q162 60 148 67 L70 67 Z" fill="#d6d3d1"/>
+              <path d="M118 51 L152 51 Q162 60 148 67 L128 67 Z" fill="#991b1b" opacity="0.9"/>
+            </g>
+          </svg>`;
+        case "gun":
+          return `<svg viewBox="0 0 180 120" class="w-full h-full">
+            <rect width="180" height="120" fill="#171412"/>
+            <g transform="translate(34, 24)">
+              <rect x="24" y="18" width="84" height="20" rx="2" fill="#57534e"/>
+              <rect x="48" y="38" width="26" height="18" rx="2" fill="#44403c"/>
+              <path d="M26 38 L12 74 L34 76 L44 38 Z" fill="#451a03"/>
+              <circle cx="52" cy="52" r="8" fill="none" stroke="#a8a29e" stroke-width="2.5"/>
+            </g>
+          </svg>`;
+        case "fingerprint":
+          return `<svg viewBox="0 0 180 120" class="w-full h-full">
+            <rect width="180" height="120" fill="#ede8dc"/>
+            <g stroke="#292524" stroke-width="2" fill="none" opacity="0.82">
+              <ellipse cx="90" cy="60" rx="11" ry="18"/>
+              <ellipse cx="90" cy="60" rx="20" ry="29" stroke-dasharray="20 5"/>
+              <ellipse cx="90" cy="60" rx="29" ry="39" stroke-dasharray="30 6"/>
+              <ellipse cx="90" cy="60" rx="38" ry="48" stroke-dasharray="38 8"/>
+            </g>
+            <line x1="25" y1="60" x2="155" y2="60" stroke="#dc2626" stroke-width="1.2" stroke-dasharray="4 3"/>
+          </svg>`;
+        case "outline":
+          return `<svg viewBox="0 0 180 120" class="w-full h-full">
+            <rect width="180" height="120" fill="#262322"/>
+            <path d="M40 38 C48 27, 62 35, 58 48 L84 44 L106 27 L114 35 L92 57 L128 68 L124 79 L88 70 L95 101 L83 104 L72 75 L48 90 L40 81 L63 62 L43 53 Z"
+              fill="none" stroke="#f5f5f4" stroke-width="2.5" stroke-dasharray="6 3"/>
+          </svg>`;
+        case "nightbuilding":
+          return `<svg viewBox="0 0 180 120" class="w-full h-full">
+            <rect width="180" height="120" fill="#0c0f1d"/>
+            <rect x="22" y="34" width="38" height="86" fill="#1e2436"/>
+            <rect x="72" y="18" width="46" height="102" fill="#1e2436"/>
+            <rect x="128" y="46" width="34" height="74" fill="#1e2436"/>
+            <rect x="82" y="32" width="9" height="9" fill="#f59e0b"/>
+            <rect x="100" y="52" width="9" height="9" fill="#f59e0b"/>
+            <circle cx="86" cy="36" r="13" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+          </svg>`;
+        default:
+          return "";
+      }
+    }
+
+    /**
+     * ============================================================================
+     * INISIALISASI & DATABASE LOKAL
+     * ============================================================================
+     */
+    window.addEventListener("DOMContentLoaded", async () => {
+      try {
+        const database = await openBoardDatabase();
+        const records = await readAllCaseRecords(database);
+        const meta = records.find(record => record.id === APP_META_RECORD_ID);
+        caseRecords = records
+          .filter(record => record.id !== APP_META_RECORD_ID && record.state && Array.isArray(record.state.cards))
+          .map(normalizeCaseRecord);
+
+        if (!caseRecords.length) {
+          const legacy = readLegacyBoardState();
+          if (legacy) {
+            legacy.cards.forEach(normalizeCardMetadata);
+            const migrated = createCaseRecord(generateCaseId(), legacy.caseTitle || "Kasus hasil migrasi", legacy);
+            caseRecords.push(migrated);
+            await writeCaseRecord(database, migrated);
+            try {
+              localStorage.removeItem(LEGACY_STORAGE_KEY);
+            } catch (error) {
+              console.error("Data lama tersimpan, tetapi tidak dapat dihapus dari localStorage:", error);
+            }
+          } else {
+            const initial = createCaseRecord(generateCaseId(), "KASUS #94-882-B // PEMBUNUHAN DERMAGA TENGAH MALAM", null);
+            caseRecords.push(initial);
+          }
+        }
+
+        const preferredCase = caseRecords.find(record => record.id === (meta && meta.activeCaseId) && !record.archived);
+        const firstActiveCase = caseRecords.find(record => !record.archived);
+        const activeRecord = preferredCase || firstActiveCase || caseRecords[0];
+        if (activeRecord.archived) {
+          activeRecord.archived = false;
+          activeRecord.auditTrail.unshift({
+            at: new Date().toISOString(),
+            action: "Kasus dipulihkan otomatis",
+            detail: "Tidak ada kasus aktif saat aplikasi dibuka"
+          });
+        }
+        activeCaseId = activeRecord.id;
+        loadCaseRecord(activeRecord);
+        await writeCaseRecord(database, activeRecord);
+        await writeAppMeta(database);
+        if (!activeRecord.state) {
+          lastHistorySnapshot = null;
+          loadDefaultMysteryCase(false);
+        }
+      } catch (error) {
+        console.error("Gagal membuka database lokal:", error);
+        activeCaseId = generateCaseId();
+        caseRecords = [createCaseRecord(activeCaseId, "KASUS #94-882-B // PEMBUNUHAN DERMAGA TENGAH MALAM", null)];
+        lastHistorySnapshot = null;
+        loadDefaultMysteryCase(false);
+        notifyToast("Database lokal tidak dapat dibuka. Perubahan mungkin tidak tersimpan.", "error");
+      }
+
+      document.getElementById("caseTitleInput").value = boardState.caseTitle;
+      applySurfaceMode(boardState.surface);
+      applyViewportTransform();
+      renderWorkspace();
+      bindGlobalEvents();
+      lastHistorySnapshot = JSON.stringify(boardState);
+      updateHistoryButtons();
+      renderCaseManager();
+      window.addEventListener("keydown", handleHistoryShortcut);
+    });
+
+    function openBoardDatabase() {
+      if (databasePromise) return databasePromise;
+
+      databasePromise = new Promise((resolve, reject) => {
+        const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(DATABASE_STORE)) {
+            database.createObjectStore(DATABASE_STORE, { keyPath: "id" });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("Gagal membuka IndexedDB."));
+        request.onblocked = () => reject(new Error("Pembukaan database lokal terhalang tab lain."));
+      });
+
+      return databasePromise;
+    }
+
+    function readAllCaseRecords(database) {
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DATABASE_STORE, "readonly");
+        const request = transaction.objectStore(DATABASE_STORE).getAll();
+        let records = [];
+        request.onsuccess = () => {
+          records = request.result || [];
+        };
+        transaction.oncomplete = () => resolve(records);
+        transaction.onerror = () => reject(transaction.error || new Error("Gagal membaca database lokal."));
+        transaction.onabort = () => reject(transaction.error || new Error("Pembacaan database lokal dibatalkan."));
+      });
+    }
+
+    function writeCaseRecord(database, record) {
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DATABASE_STORE, "readwrite");
+        transaction.objectStore(DATABASE_STORE).put(record);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error("Gagal menulis database lokal."));
+        transaction.onabort = () => reject(transaction.error || new Error("Penulisan database lokal dibatalkan."));
+      });
+    }
+
+    function deleteCaseRecord(database, caseId) {
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction(DATABASE_STORE, "readwrite");
+        transaction.objectStore(DATABASE_STORE).delete(caseId);
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error || new Error("Gagal menghapus kasus."));
+        transaction.onabort = () => reject(transaction.error || new Error("Penghapusan kasus dibatalkan."));
+      });
+    }
+
+    function writeAppMeta(database, caseId = activeCaseId) {
+      return writeCaseRecord(database, { id: APP_META_RECORD_ID, activeCaseId: caseId });
+    }
+
+    function generateCaseId() {
+      const randomPart = window.crypto && typeof window.crypto.randomUUID === "function"
+        ? window.crypto.randomUUID()
+        : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      return `case_${randomPart}`;
+    }
+
+    function createCaseRecord(id, title, state) {
+      const now = new Date().toISOString();
+      return {
+        id,
+        title,
+        state,
+        undoStack: [],
+        redoStack: [],
+        auditTrail: [],
+        archived: false,
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+
+    function normalizeCaseRecord(record) {
+      const state = JSON.parse(JSON.stringify(record.state));
+      state.cards.forEach(normalizeCardMetadata);
+      return {
+        ...record,
+        state,
+        title: record.title || state.caseTitle || "Kasus tanpa judul",
+        undoStack: Array.isArray(record.undoStack) ? record.undoStack : [],
+        redoStack: Array.isArray(record.redoStack) ? record.redoStack : [],
+        auditTrail: Array.isArray(record.auditTrail) ? record.auditTrail : [],
+        archived: Boolean(record.archived),
+        createdAt: record.createdAt || record.updatedAt || new Date().toISOString(),
+        updatedAt: record.updatedAt || new Date().toISOString()
+      };
+    }
+
+    function normalizeCardMetadata(card) {
+      if (!card || typeof card !== "object") return;
+      if (card.confidence === "verified") {
+        card.confidence = "high";
+        card.verificationStatus = card.verificationStatus || "verified";
+      } else if (card.confidence === "unverified") {
+        card.confidence = "medium";
+        card.verificationStatus = card.verificationStatus || "unverified";
+      }
+      if (!["low", "medium", "high"].includes(card.confidence)) card.confidence = "medium";
+      if (!["verified", "unverified"].includes(card.verificationStatus)) {
+        card.verificationStatus = "unverified";
+      }
+    }
+
+    function loadCaseRecord(record) {
+      activeCaseId = record.id;
+      boardState = record.state
+        ? JSON.parse(JSON.stringify(record.state))
+        : {
+            caseTitle: record.title,
+            surface: "cork",
+            cards: [],
+            connections: [],
+            viewport: { x: 45, y: 25, scale: 0.9 }
+          };
+      boardState.caseTitle = record.title || boardState.caseTitle;
+      undoStack = JSON.parse(JSON.stringify(record.undoStack || []));
+      redoStack = JSON.parse(JSON.stringify(record.redoStack || []));
+      auditTrail = JSON.parse(JSON.stringify(record.auditTrail || []));
+      lastHistorySnapshot = JSON.stringify(boardState);
+    }
+
+    function readLegacyBoardState() {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (!legacy) return null;
+
+      try {
+        const parsed = JSON.parse(legacy);
+        if (parsed && Array.isArray(parsed.cards)) return parsed;
+      } catch (error) {
+        console.error("Data localStorage lama tidak dapat dibaca:", error);
+      }
+
+      notifyToast("Data penyimpanan lama tidak valid dan tidak dapat dimigrasikan.", "error");
+      return null;
+    }
+
+    function persistBoardState(recordHistory = true) {
+      boardState.caseTitle = document.getElementById("caseTitleInput").value || "KASUS TANPA NOMOR";
+
+      let snapshot;
+      try {
+        snapshot = JSON.parse(JSON.stringify(boardState));
+      } catch (error) {
+        console.error("Gagal menyiapkan data untuk database lokal:", error);
+        notifyToast("Data kasus tidak dapat disiapkan untuk disimpan.", "error");
+        return;
+      }
+
+      const currentSnapshot = JSON.stringify(snapshot);
+      if (lastHistorySnapshot === null) {
+        lastHistorySnapshot = currentSnapshot;
+      } else if (recordHistory && currentSnapshot !== lastHistorySnapshot) {
+        undoStack.push(JSON.parse(lastHistorySnapshot));
+        if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+        redoStack = [];
+        lastHistorySnapshot = currentSnapshot;
+      } else if (!recordHistory) {
+        lastHistorySnapshot = currentSnapshot;
+      }
+
+      const led = document.getElementById("ledIndicator");
+      const txt = document.getElementById("saveStatusText");
+      if (txt) txt.textContent = "MENYIMPAN...";
+      updateHistoryButtons();
+
+      const previousRecord = caseRecords.find(record => record.id === activeCaseId);
+      const now = new Date().toISOString();
+      const recordToSave = {
+        ...(previousRecord || createCaseRecord(activeCaseId, snapshot.caseTitle, snapshot)),
+        id: activeCaseId,
+        title: snapshot.caseTitle,
+        state: snapshot,
+        undoStack: JSON.parse(JSON.stringify(undoStack)),
+        redoStack: JSON.parse(JSON.stringify(redoStack)),
+        auditTrail: JSON.parse(JSON.stringify(auditTrail)),
+        updatedAt: now
+      };
+      const existingIndex = caseRecords.findIndex(record => record.id === activeCaseId);
+      if (existingIndex >= 0) caseRecords[existingIndex] = recordToSave;
+      else caseRecords.push(recordToSave);
+
+      saveQueue = saveQueue.catch(() => {}).then(async () => {
+        const database = await openBoardDatabase();
+        await writeCaseRecord(database, recordToSave);
+        if (led && txt) {
+          led.className = "w-2 h-2 rounded-full bg-emerald-600";
+          txt.textContent = "TERSIMPAN OTOMATIS";
+        }
+      });
+      saveQueue.catch((error) => {
+        console.error("Gagal menyimpan ke database lokal:", error);
+        if (led && txt) {
+          led.className = "w-2 h-2 rounded-full bg-red-600";
+          txt.textContent = "GAGAL MENYIMPAN";
+        }
+        notifyToast("Gagal menyimpan ke database lokal. Ekspor .JSON untuk mencadangkan kasus.", "error");
+      });
+      if (!document.getElementById("caseManagerModal").classList.contains("hidden")) renderCaseManager();
+    }
+
+    function recordAudit(action, detail, caseId = activeCaseId) {
+      const target = caseId === activeCaseId
+        ? auditTrail
+        : (caseRecords.find(record => record.id === caseId) || {}).auditTrail;
+      if (!target) return;
+      target.unshift({ at: new Date().toISOString(), action, detail });
+      if (target.length > AUDIT_LIMIT) target.length = AUDIT_LIMIT;
+      if (caseId !== activeCaseId) {
+        const record = caseRecords.find(item => item.id === caseId);
+        if (record) record.auditTrail = target;
+      }
+    }
+
+    async function flushActiveCase() {
+      persistBoardState(false);
+      await saveQueue;
+    }
+
+    function updateHistoryButtons() {
+      const undoButton = document.getElementById("undoBoardBtn");
+      const redoButton = document.getElementById("redoBoardBtn");
+      if (undoButton) undoButton.disabled = undoStack.length === 0;
+      if (redoButton) redoButton.disabled = redoStack.length === 0;
+    }
+
+    function restoreBoardSnapshot(snapshot) {
+      boardState = JSON.parse(JSON.stringify(snapshot));
+      document.getElementById("caseTitleInput").value = boardState.caseTitle || "KASUS TANPA NOMOR";
+      ui.selectedCardId = null;
+      closeInspector();
+      applySurfaceMode(boardState.surface || "cork");
+      applyViewportTransform();
+      renderWorkspace();
+      persistBoardState(false);
+    }
+
+    function undoBoardChange() {
+      if (!undoStack.length) return;
+      redoStack.push(JSON.parse(JSON.stringify(boardState)));
+      recordAudit("Perubahan diurungkan", boardState.caseTitle);
+      restoreBoardSnapshot(undoStack.pop());
+      notifyToast("Perubahan terakhir diurungkan.");
+    }
+
+    function redoBoardChange() {
+      if (!redoStack.length) return;
+      undoStack.push(JSON.parse(JSON.stringify(boardState)));
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      recordAudit("Perubahan diulangi", boardState.caseTitle);
+      restoreBoardSnapshot(redoStack.pop());
+      notifyToast("Perubahan diulangi.");
+    }
+
+    function handleHistoryShortcut(event) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "z" && event.shiftKey) {
+        event.preventDefault();
+        redoBoardChange();
+      } else if (key === "z") {
+        event.preventDefault();
+        undoBoardChange();
+      } else if (key === "y") {
+        event.preventDefault();
+        redoBoardChange();
+      }
+    }
+
+    function makeEmptyBoardState(title) {
+      return {
+        caseTitle: title,
+        surface: boardState.surface || "cork",
+        cards: [],
+        connections: [],
+        viewport: { x: 45, y: 25, scale: 0.9 }
+      };
+    }
+
+    function openCaseManager() {
+      renderCaseManager();
+      document.getElementById("caseManagerModal").classList.remove("hidden");
+    }
+
+    function closeCaseManager() {
+      document.getElementById("caseManagerModal").classList.add("hidden");
+    }
+
+    function renderCaseManager() {
+      const container = document.getElementById("caseManagerEntries");
+      if (!container) return;
+
+      const records = [...caseRecords].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      if (!records.length) {
+        container.innerHTML = `<p class="p-6 text-center text-stone-400">Belum ada kasus tersimpan.</p>`;
+        return;
+      }
+
+      container.innerHTML = records.map(record => {
+        const activeBadge = record.id === activeCaseId
+          ? '<span class="text-[9px] text-amber-300 font-bold">SEDANG DIBUKA</span>'
+          : "";
+        const caseActions = record.archived
+          ? `<button data-case-action="restore" data-case-id="${escapeHtml(record.id)}" class="px-2 py-1 bg-emerald-900/60 text-emerald-200 text-[9px]">PULIHKAN ARSIP</button>`
+          : `<button data-case-action="open" data-case-id="${escapeHtml(record.id)}" ${record.id === activeCaseId ? "disabled" : ""} class="px-2 py-1 bg-sky-900/60 text-sky-200 text-[9px] disabled:opacity-40">BUKA</button>
+             <button data-case-action="archive" data-case-id="${escapeHtml(record.id)}" class="px-2 py-1 bg-amber-900/60 text-amber-200 text-[9px]">ARSIPKAN</button>`;
+
+        return `
+          <article class="p-3 bg-[#292019] border ${record.id === activeCaseId ? "border-amber-500" : "border-[#4a3b2c]"}">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="font-bold text-sm text-stone-100 break-words">${escapeHtml(record.title)}</h3>
+                <p class="mt-1 text-[10px] text-stone-400">${record.archived ? "DIARSIPKAN" : "AKTIF"} · ${record.state.cards.length} kartu · Diperbarui ${escapeHtml(new Date(record.updatedAt).toLocaleString("id-ID"))}</p>
+              </div>
+              ${activeBadge}
+            </div>
+            <div class="mt-2 flex flex-wrap gap-1.5">
+              ${caseActions}
+              <button data-case-action="duplicate" data-case-id="${escapeHtml(record.id)}" class="px-2 py-1 bg-[#3d3024] text-stone-200 text-[9px]">DUPLIKAT</button>
+              <button data-case-action="audit" data-case-id="${escapeHtml(record.id)}" class="px-2 py-1 bg-[#3d3024] text-stone-200 text-[9px]">JEJAK</button>
+              <button data-case-action="delete" data-case-id="${escapeHtml(record.id)}" class="px-2 py-1 bg-red-950/70 text-red-200 text-[9px]">HAPUS PERMANEN</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      container.querySelectorAll("[data-case-action]").forEach(button => {
+        button.addEventListener("click", () => {
+          const caseId = button.dataset.caseId;
+          const action = button.dataset.caseAction;
+          if (action === "open") switchCase(caseId);
+          else if (action === "duplicate") duplicateCase(caseId);
+          else if (action === "archive") archiveCase(caseId);
+          else if (action === "restore") restoreArchivedCase(caseId);
+          else if (action === "audit") openCaseAudit(caseId);
+          else if (action === "delete") confirmDeleteCase(caseId);
+        });
+      });
+    }
+
+    async function createCaseFromForm(event) {
+      event.preventDefault();
+      const title = document.getElementById("newCaseTitle").value.trim();
+      if (!title) return;
+
+      try {
+        await flushActiveCase();
+        recordAudit("Kasus ditinggalkan", "Kasus baru dibuat");
+        persistBoardState(false);
+        await saveQueue;
+        const record = createCaseRecord(generateCaseId(), title, makeEmptyBoardState(title));
+        const database = await openBoardDatabase();
+        record.auditTrail.push({ at: new Date().toISOString(), action: "Kasus dibuat", detail: title });
+        await writeCaseRecord(database, record);
+        await writeAppMeta(database, record.id);
+        caseRecords.push(record);
+        loadCaseRecord(record);
+        updateWorkspaceForCaseSwitch();
+        document.getElementById("newCaseTitle").value = "";
+        renderCaseManager();
+        notifyToast("Kasus baru dibuat.");
+      } catch (error) {
+        console.error("Gagal membuat kasus:", error);
+        notifyToast("Kasus baru gagal dibuat. Periksa ruang penyimpanan browser.", "error");
+      }
+    }
+
+    async function switchCase(caseId) {
+      const next = caseRecords.find(record => record.id === caseId);
+      if (!next || next.archived || next.id === activeCaseId) return;
+
+      try {
+        await flushActiveCase();
+        recordAudit("Kasus ditinggalkan", `Beralih ke ${next.title}`);
+        persistBoardState(false);
+        await saveQueue;
+        const database = await openBoardDatabase();
+        await writeAppMeta(database, next.id);
+        activeCaseId = next.id;
+        loadCaseRecord(next);
+        recordAudit("Kasus dibuka", next.title);
+        persistBoardState(false);
+        updateWorkspaceForCaseSwitch();
+        renderCaseManager();
+        notifyToast(`Kasus dibuka: ${next.title}`);
+      } catch (error) {
+        console.error("Gagal beralih kasus:", error);
+        notifyToast("Kasus tidak dapat dibuka. Perubahan sebelumnya tetap dipertahankan.", "error");
+      }
+    }
+
+    async function duplicateCase(caseId) {
+      const source = caseRecords.find(record => record.id === caseId);
+      if (!source) return;
+
+      try {
+        await flushActiveCase();
+        const title = `${source.title} (Salinan)`;
+        const state = JSON.parse(JSON.stringify(source.state));
+        state.caseTitle = title;
+        const duplicate = createCaseRecord(generateCaseId(), title, state);
+        duplicate.auditTrail.push({ at: new Date().toISOString(), action: "Kasus diduplikasi", detail: source.title });
+        caseRecords.push(duplicate);
+        const database = await openBoardDatabase();
+        await writeCaseRecord(database, duplicate);
+        renderCaseManager();
+        await switchCase(duplicate.id);
+      } catch (error) {
+        console.error("Gagal menduplikasi kasus:", error);
+        notifyToast("Kasus gagal diduplikasi.", "error");
+      }
+    }
+
+    async function archiveCase(caseId) {
+      const record = caseRecords.find(item => item.id === caseId);
+      if (!record || record.archived) return;
+
+      try {
+        if (caseId === activeCaseId) await flushActiveCase();
+        record.archived = true;
+        record.auditTrail = record.auditTrail || [];
+        recordAudit("Kasus diarsipkan", record.title, caseId);
+        const database = await openBoardDatabase();
+        if (caseId === activeCaseId) {
+          persistBoardState(false);
+          await saveQueue;
+        } else {
+          await writeCaseRecord(database, record);
+        }
+
+        if (caseId === activeCaseId) {
+          let next = caseRecords.find(item => item.id !== caseId && !item.archived);
+          if (!next) {
+            const title = "KASUS BARU";
+            next = createCaseRecord(generateCaseId(), title, makeEmptyBoardState(title));
+            caseRecords.push(next);
+            await writeCaseRecord(database, next);
+          }
+          activeCaseId = caseId;
+          await switchCase(next.id);
+        } else {
+          renderCaseManager();
+        }
+        notifyToast("Kasus diarsipkan.");
+      } catch (error) {
+        console.error("Gagal mengarsipkan kasus:", error);
+        notifyToast("Kasus gagal diarsipkan.", "error");
+      }
+    }
+
+    async function restoreArchivedCase(caseId) {
+      const record = caseRecords.find(item => item.id === caseId);
+      if (!record || !record.archived) return;
+      record.archived = false;
+      recordAudit("Kasus dipulihkan dari arsip", record.title, caseId);
+      try {
+        const database = await openBoardDatabase();
+        await writeCaseRecord(database, record);
+        renderCaseManager();
+        notifyToast("Kasus dipulihkan dari arsip.");
+      } catch (error) {
+        console.error("Gagal memulihkan kasus:", error);
+        notifyToast("Kasus gagal dipulihkan.", "error");
+      }
+    }
+
+    function confirmDeleteCase(caseId) {
+      const record = caseRecords.find(item => item.id === caseId);
+      if (!record) return;
+      if (caseRecords.length <= 1) {
+        notifyToast("Kasus terakhir tidak dapat dihapus. Arsipkan atau bersihkan isinya.", "error");
+        return;
+      }
+      document.getElementById("confirmBoxTitle").textContent = "HAPUS KASUS PERMANEN?";
+      document.getElementById("confirmBoxBody").textContent = `Kasus "${record.title}" beserta kartu, gambar, dan riwayatnya akan dihapus. Tindakan ini tidak dapat dibatalkan.`;
+      document.getElementById("confirmBoxActionBtn").onclick = () => {
+        closeCustomConfirm();
+        deleteCase(caseId);
+      };
+      document.getElementById("customConfirmModal").classList.remove("hidden");
+    }
+
+    async function deleteCase(caseId) {
+      try {
+        const record = caseRecords.find(item => item.id === caseId);
+        if (!record || caseRecords.length <= 1) return;
+        if (caseId === activeCaseId) {
+          await flushActiveCase();
+          let next = caseRecords.find(item => item.id !== caseId && !item.archived);
+          if (!next) next = caseRecords.find(item => item.id !== caseId);
+          if (next.archived) {
+            next.archived = false;
+            recordAudit("Kasus dipulihkan otomatis", "Kasus aktif sebelumnya dihapus", next.id);
+            const database = await openBoardDatabase();
+            await writeCaseRecord(database, next);
+          }
+          activeCaseId = caseId;
+          await switchCase(next.id);
+        }
+
+        const database = await openBoardDatabase();
+        await deleteCaseRecord(database, caseId);
+        caseRecords = caseRecords.filter(item => item.id !== caseId);
+        renderCaseManager();
+        notifyToast("Kasus dan seluruh datanya telah dihapus.");
+      } catch (error) {
+        console.error("Gagal menghapus kasus:", error);
+        notifyToast("Kasus gagal dihapus.", "error");
+      }
+    }
+
+    function updateWorkspaceForCaseSwitch() {
+      document.getElementById("caseTitleInput").value = boardState.caseTitle || "KASUS TANPA NOMOR";
+      ui.selectedCardId = null;
+      ui.searchQuery = "";
+      ui.activeIndexTab = "all";
+      document.getElementById("drawerSearchInput").value = "";
+      setIndexTab("all");
+      clearDrawerFilters();
+      closeInspector();
+      applySurfaceMode(boardState.surface || "cork");
+      applyViewportTransform();
+      renderWorkspace();
+      lastHistorySnapshot = JSON.stringify(boardState);
+      updateHistoryButtons();
+      persistBoardState(false);
+    }
+
+    function openCaseAudit(caseId) {
+      const record = caseRecords.find(item => item.id === caseId);
+      if (!record) return;
+      const entries = document.getElementById("auditEntries");
+      document.getElementById("auditModalTitle").textContent = `JEJAK: ${record.title}`;
+      const events = record.id === activeCaseId ? auditTrail : (record.auditTrail || []);
+      entries.innerHTML = events.length
+        ? events.map(entry => `
+            <article class="p-2.5 bg-[#292019] border border-[#4a3b2c]">
+              <div class="flex flex-wrap justify-between gap-2">
+                <strong class="text-amber-100 text-xs">${escapeHtml(entry.action)}</strong>
+                <time class="text-[10px] text-stone-400">${escapeHtml(new Date(entry.at).toLocaleString("id-ID"))}</time>
+              </div>
+              <p class="mt-1 text-[11px] text-stone-300 break-words">${escapeHtml(entry.detail)}</p>
+            </article>
+          `).join("")
+        : `<p class="p-6 text-center text-stone-400">Belum ada aktivitas tercatat.</p>`;
+      document.getElementById("auditModal").classList.remove("hidden");
+    }
+
+    function closeAuditTrail() {
+      document.getElementById("auditModal").classList.add("hidden");
+    }
+
+    /**
+     * ============================================================================
+     * KASUS BAWAAN: "PEMBUNUHAN DERMAGA TENGAH MALAM" (6+ PETUNJUK SALING TERKAIT)
+     * ============================================================================
+     */
+    function loadDefaultMysteryCase(showNotif = true) {
+      boardState = {
+        caseTitle: "KASUS #94-882-B // PEMBUNUHAN DERMAGA TENGAH MALAM",
+        surface: boardState.surface || "cork",
+        viewport: { x: 40, y: 20, scale: 0.92 },
+        cards: [
+          {
+            id: "k1",
+            type: "suspect",
+            title: "Viktor 'Bayangan' Vance",
+            status: "TERSANGKA",
+            preset: "detective",
+            imageUrl: "",
+            desc: "Terlihat meninggalkan Gudang 4 pukul 22:30. Terlibat penyelundupan kontainer.",
+            x: 240,
+            y: 75,
+            tilt: -2.5
+          },
+          {
+            id: "k2",
+            type: "document",
+            title: "TRANSKRIP SADAPAN #08",
+            desc: "Panggilan pukul 22:13: 'Barang sudah di dermaga utara. Pastikan █████ tidak ikut campur malam ini.'",
+            x: 45,
+            y: 120,
+            tilt: 3
+          },
+          {
+            id: "k3",
+            type: "note",
+            title: "HIPOTESIS UTAMA",
+            noteColor: "yellow",
+            desc: "Siapa pria ketiga berjas hujan hitam di rekaman CCTV gerbang timur?",
+            x: 510,
+            y: 130,
+            tilt: -4.5
+          },
+          {
+            id: "k4",
+            type: "suspect",
+            title: "Marcus Sterling",
+            status: "SAKSI KUNCI",
+            preset: "agent",
+            imageUrl: "",
+            desc: "Kepala keamanan pelabuhan. Mengaku tidak mendengar suara tembakan saat patroli.",
+            x: 760,
+            y: 110,
+            tilt: 2
+          },
+          {
+            id: "k5",
+            type: "map",
+            title: "SEKTOR PELABUHAN UTARA",
+            marker: "both",
+            imageUrl: "",
+            desc: "Tanda X: lokasi jasad ditemukan. Lingkaran merah: jalur kabur speedboat.",
+            x: 90,
+            y: 410,
+            tilt: -1.5
+          },
+          {
+            id: "k6",
+            type: "evidence",
+            title: "Revolver 9mm No. Seri Terhapus",
+            code: "EXH-04B",
+            preset: "gun",
+            imageUrl: "",
+            desc: "Ditemukan tersembunyi di loker cadangan pos penjagaan timur.",
+            x: 430,
+            y: 440,
+            tilt: 2.5
+          },
+          {
+            id: "k7",
+            type: "suspect",
+            title: "Julian K.",
+            status: "TERELIMINASI",
+            preset: "youngman",
+            imageUrl: "",
+            desc: "Alibi terkonfirmasi tiket pesawat & CCTV bandara pukul 21:50.",
+            x: 780,
+            y: 430,
+            tilt: -2
+          }
+        ],
+        connections: [
+          { id: "t1", from: "k2", to: "k1", color: "red", label: "SUARA COCOK 22:13" },
+          { id: "t2", from: "k1", to: "k3", color: "red", label: "TERLIHAT DI GUDANG 4" },
+          { id: "t3", from: "k3", to: "k4", color: "amber", label: "ALIBI MERAGUKAN" },
+          { id: "t4", from: "k1", to: "k5", color: "cobalt", label: "RUTE PELARIAN" },
+          { id: "t5", from: "k5", to: "k6", color: "red", label: "DITEMUKAN 50M DARI TKP" },
+          { id: "t6", from: "k4", to: "k6", color: "emerald", label: "KUNCI LOKER MILIKNYA" },
+          { id: "t7", from: "k4", to: "k7", color: "cobalt", label: "ALIBI TERVERIFIKASI" }
+        ]
+      };
+
+      document.getElementById("caseTitleInput").value = boardState.caseTitle;
+      applyViewportTransform();
+      renderWorkspace();
+      recordAudit("Kasus bawaan dimuat", boardState.caseTitle);
+      persistBoardState();
+      if (showNotif) notifyToast("Berkas Kasus #94-882-B dimuat ke meja investigasi.");
+    }
+
+    /**
+     * ============================================================================
+     * RENDER KESELURUHAN MEJA, KARTU FISIK & BENANG KAITAN
+     * ============================================================================
+     */
+    function renderWorkspace() {
+      renderArtifacts();
+      renderYarnThreads();
+      renderFilingDrawer();
+      renderRadarMinimap();
+      updateDrawerCounters();
+      if (ui.selectedCardId) refreshInspectorThreads();
+    }
+
+    function confidenceLabel(value) {
+      return ({
+        unverified: "Belum diverifikasi",
+        low: "Keyakinan rendah",
+        medium: "Keyakinan sedang",
+        high: "Keyakinan tinggi",
+        verified: "Terverifikasi"
+      })[value] || "Belum diverifikasi";
+    }
+
+    function cardConfidenceLevel(card) {
+      return ["low", "medium", "high"].includes(card.confidence) ? card.confidence : "medium";
+    }
+
+    function cardVerificationStatus(card) {
+      if (card.verificationStatus === "verified" || card.verificationStatus === "unverified") {
+        return card.verificationStatus;
+      }
+      return card.confidence === "verified" ? "verified" : "unverified";
+    }
+
+    function verificationLabel(card) {
+      return cardVerificationStatus(card) === "verified" ? "Terverifikasi" : "Belum diverifikasi";
+    }
+
+    function formatEventDate(value) {
+      if (!value) return "Waktu belum dicatat";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleString("id-ID");
+    }
+
+    function matchesCardFilters(card, query = "") {
+      const q = query.toLowerCase().trim();
+      const searchable = [card.title, card.desc, card.code, card.source, card.eventDate]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (q && !searchable.includes(q)) return false;
+      if (drawerFilters.source && !String(card.source || "").toLowerCase().includes(drawerFilters.source.toLowerCase())) return false;
+      if (drawerFilters.confidence !== "all" && cardConfidenceLevel(card) !== drawerFilters.confidence) return false;
+      if (drawerFilters.verification !== "all" && cardVerificationStatus(card) !== drawerFilters.verification) return false;
+
+      const eventDate = typeof card.eventDate === "string" ? card.eventDate.slice(0, 10) : "";
+      if (drawerFilters.dateFrom && (!eventDate || eventDate < drawerFilters.dateFrom)) return false;
+      if (drawerFilters.dateTo && (!eventDate || eventDate > drawerFilters.dateTo)) return false;
+      return true;
+    }
+
+    function updateDrawerFilters() {
+      drawerFilters = {
+        source: document.getElementById("drawerSourceFilter").value.trim(),
+        confidence: document.getElementById("drawerConfidenceFilter").value,
+        verification: document.getElementById("drawerVerificationFilter").value,
+        dateFrom: document.getElementById("drawerDateFrom").value,
+        dateTo: document.getElementById("drawerDateTo").value
+      };
+      renderArtifacts();
+      renderFilingDrawer();
+    }
+
+    function clearDrawerFilters() {
+      document.getElementById("drawerSourceFilter").value = "";
+      document.getElementById("drawerConfidenceFilter").value = "all";
+      document.getElementById("drawerVerificationFilter").value = "all";
+      document.getElementById("drawerDateFrom").value = "";
+      document.getElementById("drawerDateTo").value = "";
+      drawerFilters = { source: "", confidence: "all", verification: "all", dateFrom: "", dateTo: "" };
+      renderArtifacts();
+      renderFilingDrawer();
+    }
+
+    function renderArtifacts() {
+      // Bersihkan instance peta Leaflet sebelumnya agar tidak memicu error _leaflet_pos saat re-render
+      if (ui.leafletInstances) {
+        Object.values(ui.leafletInstances).forEach(mapObj => {
+          try { mapObj.remove(); } catch (e) {}
+        });
+        ui.leafletInstances = {};
+      }
+
+      const layer = document.getElementById("cardsLayer");
+      layer.innerHTML = "";
+
+      // Kumpulan kartu terhubung jika Mode Sorot aktif
+      const highlightedIds = new Set();
+      if (ui.spotlightMode && ui.selectedCardId) {
+        highlightedIds.add(ui.selectedCardId);
+        boardState.connections.forEach(c => {
+          if (c.from === ui.selectedCardId) highlightedIds.add(c.to);
+          if (c.to === ui.selectedCardId) highlightedIds.add(c.from);
+        });
+      }
+
+      boardState.cards.forEach((card, idx) => {
+        const el = document.createElement("div");
+        el.id = `artifact-${card.id}`;
+        el.dataset.id = card.id;
+        el.className = "evidence-item group";
+
+        if (ui.selectedCardId === card.id) el.classList.add("is-selected");
+
+        const tabMatch = ui.activeIndexTab === "all" || ui.activeIndexTab === "connections" || card.type === ui.activeIndexTab;
+        const filterMatch = matchesCardFilters(card, ui.searchQuery);
+
+        if ((ui.spotlightMode && ui.selectedCardId && !highlightedIds.has(card.id)) || !tabMatch || !filterMatch) {
+          el.classList.add("is-dimmed");
+        }
+
+        el.style.left = `${card.x}px`;
+        el.style.top = `${card.y}px`;
+        el.style.zIndex = card.zIndex || (12 + idx);
+        el.style.transform = `rotate(${card.tilt || 0}deg)`;
+
+        const isPinSource = ui.connectingFromId === card.id;
+        const pinHTML = `
+          <button type="button" onclick="onPinClicked(event, '${card.id}')"
+            title="Klik untuk menarik benang merah dari/ke kartu ini"
+            class="forensic-pin absolute -top-3 left-1/2 -translate-x-1/2 ${isPinSource ? 'pin-active-source' : ''}">
+          </button>
+        `;
+
+        let markup = "";
+
+        if (card.type === "suspect") {
+          const eliminated = card.status === "TERELIMINASI";
+          const stampColor =
+            card.status === "TERSANGKA" ? "text-red-800 border-red-800" :
+            card.status === "SAKSI KUNCI" ? "text-amber-800 border-amber-800" :
+            card.status === "KORBAN" ? "text-purple-900 border-purple-900" :
+            eliminated ? "text-stone-700 border-stone-700" : "text-sky-900 border-sky-900";
+
+          const photoInner = card.imageUrl
+            ? `<img src="${card.imageUrl}" alt="${escapeHtml(card.title)}" class="w-full h-36 object-cover grayscale contrast-125" />`
+            : `<div class="w-full h-36">${buildNoirVectorArt(card.preset || "detective")}</div>`;
+
+          markup = `
+            <div class="w-52 polaroid-card p-2.5 pb-3.5 relative">
+              ${pinHTML}
+              <div class="relative overflow-hidden border border-stone-400 bg-stone-900 photo-gloss">
+                ${photoInner}
+                ${eliminated ? `
+                  <svg viewBox="0 0 100 100" class="absolute inset-0 w-full h-full pointer-events-none">
+                    <line x1="12" y1="12" x2="88" y2="88" stroke="#b91c1c" stroke-width="10" stroke-linecap="round" class="red-x-stroke"/>
+                    <line x1="88" y1="12" x2="12" y2="88" stroke="#b91c1c" stroke-width="10" stroke-linecap="round" class="red-x-stroke"/>
+                  </svg>
+                ` : ""}
+              </div>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="rubber-stamp text-[9px] -rotate-2 ${stampColor}">${escapeHtml(card.status || "TERSANGKA")}</span>
+              </div>
+              <h4 class="font-typewriter font-bold text-sm text-stone-900 mt-1.5 leading-tight">${escapeHtml(card.title)}</h4>
+              ${card.desc ? `<p class="font-typewriter text-[12px] text-stone-700 mt-1 leading-snug">${escapeHtml(card.desc)}</p>` : ""}
+            </div>
+          `;
+        }
+        else if (card.type === "evidence") {
+          const photoInner = card.imageUrl
+            ? `<img src="${card.imageUrl}" alt="${escapeHtml(card.title)}" class="w-full h-32 object-cover contrast-110" />`
+            : `<div class="w-full h-32">${buildNoirVectorArt(card.preset || "knife")}</div>`;
+
+          markup = `
+            <div class="w-52 bg-[#1e1b18] text-stone-100 p-2 pb-3 border-2 border-amber-500/70 shadow-2xl relative">
+              ${pinHTML}
+              <!-- Strip Penggaris Forensik Kuning-Hitam -->
+              <div class="h-2 w-full mb-1.5 bg-[repeating-linear-gradient(90deg,#eab308_0px,#eab308_10px,#18181b_10px,#18181b_20px)]"></div>
+              <div class="relative overflow-hidden border border-stone-700 photo-gloss">
+                ${photoInner}
+              </div>
+              <div class="mt-2 flex items-center justify-between">
+                <span class="bg-amber-400 text-stone-950 font-mono-tech font-bold text-[10px] px-1.5 py-0.5">
+                  ${escapeHtml(card.code || "EXH-00")}
+                </span>
+                <span class="text-[9px] font-mono-tech text-stone-400">FORENSIK</span>
+              </div>
+              <h4 class="font-typewriter text-xs font-bold text-amber-100 mt-1.5">${escapeHtml(card.title)}</h4>
+              ${card.desc ? `<p class="font-typewriter text-[11.5px] text-stone-300 mt-1 leading-snug">${escapeHtml(card.desc)}</p>` : ""}
+            </div>
+          `;
+        }
+        else if (card.type === "note") {
+          const themeCls = POSTIT_THEMES[card.noteColor] || POSTIT_THEMES.yellow;
+          markup = `
+            <div class="w-48 min-h-[155px] ${themeCls} postit-note p-3.5 pt-5 border relative">
+              <!-- Selotip Kertas di Sudut -->
+              <div class="masking-tape w-12 h-3.5 absolute -top-1.5 left-3 -rotate-12"></div>
+              ${pinHTML}
+              <h4 class="font-mono-tech font-bold text-[10px] uppercase tracking-wider opacity-75 border-b border-black/15 pb-1 mb-1.5">
+                ${escapeHtml(card.title)}
+              </h4>
+              <p class="font-hand text-2xl leading-tight break-words">${escapeHtml(card.desc || "")}</p>
+            </div>
+          `;
+        }
+        else if (card.type === "document") {
+          // Format teks sensor hitam [█████] agar tampak seperti dokumen rahasia
+          const formattedBody = escapeHtml(card.desc || "").replace(
+            /█████/g,
+            `<span class="bg-stone-900 text-stone-900 px-1 select-none">█████</span>`
+          );
+
+          markup = `
+            <div class="w-60 dossier-sheet text-stone-900 p-4 pt-5 border border-stone-400 relative">
+              <!-- Penjepit Kertas (Paperclip) SVG -->
+              <svg class="w-5 h-9 text-zinc-500 absolute -top-3 right-4 drop-shadow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 44">
+                <path d="M8 12v20a4 4 0 008 0V8a6 6 0 00-12 0v22a8 8 0 0016 0V14"/>
+              </svg>
+              ${pinHTML}
+              <div class="flex items-center justify-between border-b-2 border-stone-800 pb-1 mb-2">
+                <span class="font-typewriter font-bold text-xs uppercase">${escapeHtml(card.title)}</span>
+                <span class="rubber-stamp text-[8px] text-red-800 border-red-800 rotate-3">RAHASIA</span>
+              </div>
+              <p class="font-typewriter text-[12px] text-stone-800 leading-relaxed">${formattedBody}</p>
+            </div>
+          `;
+        }
+        else if (card.type === "map") {
+          const showX = card.marker === "cross" || card.marker === "both";
+          const showO = card.marker === "circle" || card.marker === "both";
+          const mapContainerId = `leaflet-map-${card.id}`;
+          const mapVisual = card.imageUrl
+            ? `<img src="${card.imageUrl}" class="w-full h-40 object-cover sepia-[.25]" />`
+            : `<div id="${mapContainerId}" class="w-full h-40 bg-[#181614] z-10"></div>`;
+
+          markup = `
+            <div class="w-64 bg-[#f2ece0] text-stone-900 p-2.5 pt-4 border border-stone-400 shadow-2xl relative">
+              <div class="masking-tape w-10 h-3 absolute -top-1 left-2 -rotate-6"></div>
+              <div class="masking-tape w-10 h-3 absolute -top-1 right-2 rotate-6"></div>
+              ${pinHTML}
+              <div class="border border-stone-400 overflow-hidden relative">${mapVisual}</div>
+              <div class="mt-2 flex items-center justify-between">
+                <h4 class="font-typewriter font-bold text-xs text-stone-900">${escapeHtml(card.title)}</h4>
+                <span class="font-mono-tech text-[9px] text-red-800 font-bold">KOORD. TKP</span>
+              </div>
+              ${card.desc ? `<p class="font-typewriter text-[11.5px] text-stone-700 mt-0.5 leading-snug">${escapeHtml(card.desc)}</p>` : ""}
+            </div>
+          `;
+        }
+
+        el.innerHTML = markup;
+        if (card.eventDate || card.source || (card.confidence && card.confidence !== "unverified") || card.verificationStatus || card.imageHash) {
+          const metadata = document.createElement("div");
+          metadata.className = "mt-2 border-t border-current/20 pt-1 text-[10px] leading-snug opacity-80";
+          const details = [];
+          if (card.eventDate) details.push(formatEventDate(card.eventDate));
+          if (card.confidence) details.push(confidenceLabel(cardConfidenceLevel(card)));
+          if (card.verificationStatus === "verified" || card.verificationStatus === "unverified") {
+            details.push(verificationLabel(card));
+          }
+          if (details.length) {
+            const detailsEl = document.createElement("div");
+            detailsEl.className = "font-bold";
+            detailsEl.textContent = details.join(" · ");
+            metadata.appendChild(detailsEl);
+          }
+          if (card.source) {
+            const sourceEl = document.createElement("div");
+            sourceEl.textContent = `Sumber: ${card.source}`;
+            metadata.appendChild(sourceEl);
+          }
+          if (card.imageHash) {
+            const hashEl = document.createElement("div");
+            hashEl.className = "font-mono-tech truncate";
+            hashEl.textContent = `SHA-256: ${card.imageHash.slice(0, 12)}…`;
+            metadata.appendChild(hashEl);
+          }
+          el.firstElementChild.appendChild(metadata);
+        }
+        el.addEventListener("mousedown", (e) => beginCardDrag(e, card.id));
+        el.addEventListener("touchstart", (e) => beginCardDragTouch(e, card.id), { passive: false });
+
+        layer.appendChild(el);
+
+        // Inisialisasi Leaflet dengan aman setelah elemen terpasang di DOM
+        if (card.type === "map" && !card.imageUrl && typeof L !== "undefined") {
+          initSafeLeafletMap(card);
+        }
+      });
+    }
+
+    function initSafeLeafletMap(card) {
+      const containerId = `leaflet-map-${card.id}`;
+      const container = document.getElementById(containerId);
+      if (!container || !document.body.contains(container)) return;
+
+      try {
+        const lat = typeof card.lat === "number" ? card.lat : -6.1075;
+        const lng = typeof card.lng === "number" ? card.lng : 106.8805;
+
+        const map = L.map(container, {
+          center: [lat, lng],
+          zoom: 14,
+          zoomControl: false,
+          attributionControl: false,
+          dragging: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false
+        });
+
+        L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+          maxZoom: 18
+        }).addTo(map);
+
+        if (card.marker === "circle" || card.marker === "both") {
+          L.circle([lat, lng], {
+            color: "#b91c1c",
+            fillColor: "#dc2626",
+            fillOpacity: 0.18,
+            radius: 380,
+            weight: 2,
+            dashArray: "5, 4"
+          }).addTo(map);
+        }
+
+        if (card.marker === "cross" || card.marker === "both") {
+          const crossIcon = L.divIcon({
+            className: "bg-transparent border-0",
+            html: `<div class="text-red-600 font-marker text-xl leading-none drop-shadow">✕</div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+          L.marker([lat, lng], { icon: crossIcon }).addTo(map);
+        }
+
+        ui.leafletInstances[card.id] = map;
+
+        // Panggil invalidateSize secara aman hanya jika container & _mapPane sudah siap
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            const currentMap = ui.leafletInstances[card.id];
+            if (
+              currentMap &&
+              currentMap._container &&
+              document.body.contains(currentMap._container) &&
+              currentMap._mapPane &&
+              currentMap._container.offsetWidth > 0
+            ) {
+              try {
+                currentMap.invalidateSize({ animate: false });
+              } catch (err) {}
+            }
+          }, 80);
+        });
+      } catch (e) {
+        console.warn("Gagal memuat peta taktis:", e);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * RENDER BENANG MERAH MELENGKUNG (CATENARY SVG) & LABEL SELOTIP
+     * ============================================================================
+     */
+    function getPinCoordinates(cardId) {
+      const card = boardState.cards.find(c => c.id === cardId);
+      if (!card) return { x: 0, y: 0 };
+      const widths = { suspect: 208, evidence: 208, note: 192, document: 240, map: 256 };
+      const w = widths[card.type] || 208;
+      return { x: card.x + w / 2, y: card.y };
+    }
+
+    function renderYarnThreads() {
+      const container = document.getElementById("stringsContainer");
+      if (!container) return;
+      container.innerHTML = "";
+
+      boardState.connections.forEach(conn => {
+        const p1 = getPinCoordinates(conn.from);
+        const p2 = getPinCoordinates(conn.to);
+        if (!p1.x && !p1.y) return;
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        const sag = Math.min(72, Math.max(18, dist * 0.14));
+        const cx = (p1.x + p2.x) / 2;
+        const cy = (p1.y + p2.y) / 2 + sag;
+
+        const d = `M ${p1.x} ${p1.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+        const styleInfo = YARN_STYLES[conn.color] || YARN_STYLES.red;
+
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "yarn-group");
+
+        if (ui.spotlightMode && ui.selectedCardId) {
+          if (conn.from !== ui.selectedCardId && conn.to !== ui.selectedCardId) {
+            g.classList.add("is-dimmed");
+          }
+        }
+
+        const shadowPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        shadowPath.setAttribute("d", `M ${p1.x} ${p1.y + 7} Q ${cx} ${cy + 9} ${p2.x} ${p2.y + 7}`);
+        shadowPath.setAttribute("class", "yarn-shadow");
+        shadowPath.setAttribute("stroke-width", "3.5");
+
+        const threadPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        threadPath.setAttribute("d", d);
+        threadPath.setAttribute("class", "yarn-thread");
+        threadPath.setAttribute("stroke", styleInfo.stroke);
+        threadPath.setAttribute("stroke-width", "3.5");
+
+        const hitPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        hitPath.setAttribute("d", d);
+        hitPath.setAttribute("class", "yarn-hit");
+        hitPath.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openYarnModal(conn.id);
+        });
+
+        g.appendChild(shadowPath);
+        g.appendChild(threadPath);
+        g.appendChild(hitPath);
+
+        if (conn.label) {
+          const midX = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
+          const midY = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
+
+          const fo = document.createElementNS("http://www.w3.org/2000/svg", "foreignObject");
+          fo.setAttribute("x", midX - 85);
+          fo.setAttribute("y", midY - 14);
+          fo.setAttribute("width", "170");
+          fo.setAttribute("height", "32");
+          fo.style.pointerEvents = "auto";
+          fo.style.cursor = "pointer";
+
+          fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" class="flex justify-center">
+              <span class="masking-tape px-2 py-0.5 text-[11px] font-mono-tech font-bold text-stone-900 shadow-md whitespace-nowrap">
+                ${escapeHtml(conn.label)}
+              </span>
+            </div>
+          `;
+          fo.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openYarnModal(conn.id);
+          });
+          g.appendChild(fo);
+        }
+
+        container.appendChild(g);
+      });
+    }
+
+    function onPinClicked(e, cardId) {
+      e.stopPropagation();
+
+      if (!ui.connectingFromId) {
+        ui.connectingFromId = cardId;
+        document.getElementById("yarnConnectBanner").classList.remove("hidden");
+        renderArtifacts();
+        return;
+      }
+
+      if (ui.connectingFromId === cardId) {
+        cancelYarnMode();
+        return;
+      }
+
+      const exists = boardState.connections.some(
+        c => (c.from === ui.connectingFromId && c.to === cardId) ||
+             (c.from === cardId && c.to === ui.connectingFromId)
+      );
+
+      if (exists) {
+        notifyToast("Kedua bukti tersebut sudah terikat benang.", "error");
+        cancelYarnMode();
+        return;
+      }
+
+      const newConn = {
+        id: "yarn_" + Date.now(),
+        from: ui.connectingFromId,
+        to: cardId,
+        color: "red",
+        label: ""
+      };
+
+      boardState.connections.push(newConn);
+      recordAudit("Kaitan dibuat", `${ui.connectingFromId} ↔ ${cardId}`);
+      cancelYarnMode();
+      persistBoardState();
+      renderWorkspace();
+      openYarnModal(newConn.id);
+    }
+
+    function toggleYarnToolPrompt() {
+      if (ui.connectingFromId) {
+        cancelYarnMode();
+      } else if (ui.selectedCardId) {
+        ui.connectingFromId = ui.selectedCardId;
+        document.getElementById("yarnConnectBanner").classList.remove("hidden");
+        renderArtifacts();
+      } else {
+        notifyToast("Klik Pin Merah pada kartu pertama untuk mulai menarik benang.");
+      }
+    }
+
+    function cancelYarnMode() {
+      ui.connectingFromId = null;
+      document.getElementById("yarnConnectBanner").classList.add("hidden");
+      document.getElementById("livePreviewYarn").classList.add("hidden");
+      renderArtifacts();
+    }
+
+    function beginCardDrag(e, cardId) {
+      if (e.target.closest("button")) return;
+      e.stopPropagation();
+
+      selectArtifact(cardId);
+      const card = boardState.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      ui.draggingCardId = cardId;
+      ui.topZIndex += 1;
+      card.zIndex = ui.topZIndex;
+
+      const el = document.getElementById(`artifact-${cardId}`);
+      if (el) el.style.zIndex = card.zIndex;
+
+      const worldPos = clientToWorld(e.clientX, e.clientY);
+      ui.dragOffset = { x: worldPos.x - card.x, y: worldPos.y - card.y };
+    }
+
+    function beginCardDragTouch(e, cardId) {
+      if (e.target.closest("button") || e.touches.length !== 1) return;
+      e.stopPropagation();
+
+      selectArtifact(cardId);
+      const card = boardState.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      const t = e.touches[0];
+      ui.draggingCardId = cardId;
+      ui.topZIndex += 1;
+      card.zIndex = ui.topZIndex;
+
+      const worldPos = clientToWorld(t.clientX, t.clientY);
+      ui.dragOffset = { x: worldPos.x - card.x, y: worldPos.y - card.y };
+    }
+
+    function selectArtifact(cardId) {
+      ui.selectedCardId = cardId;
+      openInspectorForCard(cardId);
+      if (ui.spotlightMode) {
+        renderWorkspace();
+      } else {
+        document.querySelectorAll(".evidence-item").forEach(el => {
+          el.classList.toggle("is-selected", el.dataset.id === cardId);
+        });
+        renderFilingDrawer();
+      }
+    }
+
+    function bindGlobalEvents() {
+      const viewport = document.getElementById("boardViewport");
+
+      viewport.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".evidence-item") || e.target.closest(".yarn-group")) return;
+        ui.selectedCardId = null;
+        closeInspector();
+        if (ui.spotlightMode) renderWorkspace();
+        else {
+          document.querySelectorAll(".evidence-item.is-selected").forEach(el => el.classList.remove("is-selected"));
+        }
+
+        ui.isPanning = true;
+        viewport.style.cursor = "grabbing";
+        ui.panOrigin = { x: e.clientX - boardState.viewport.x, y: e.clientY - boardState.viewport.y };
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (ui.draggingCardId) {
+          const card = boardState.cards.find(c => c.id === ui.draggingCardId);
+          if (card) {
+            const wPos = clientToWorld(e.clientX, e.clientY);
+            card.x = Math.max(20, Math.min(3750, wPos.x - ui.dragOffset.x));
+            card.y = Math.max(20, Math.min(2750, wPos.y - ui.dragOffset.y));
+            const el = document.getElementById(`artifact-${card.id}`);
+            if (el) {
+              el.style.left = `${card.x}px`;
+              el.style.top = `${card.y}px`;
+            }
+            renderYarnThreads();
+            renderRadarMinimap();
+          }
+          return;
+        }
+
+        if (ui.connectingFromId) {
+          const p1 = getPinCoordinates(ui.connectingFromId);
+          const p2 = clientToWorld(e.clientX, e.clientY);
+          const preview = document.getElementById("livePreviewYarn");
+          preview.classList.remove("hidden");
+          preview.setAttribute("d", `M ${p1.x} ${p1.y} L ${p2.x} ${p2.y}`);
+        }
+
+        if (ui.isPanning) {
+          boardState.viewport.x = e.clientX - ui.panOrigin.x;
+          boardState.viewport.y = e.clientY - ui.panOrigin.y;
+          applyViewportTransform();
+        }
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (ui.draggingCardId) {
+          ui.draggingCardId = null;
+          persistBoardState();
+        }
+        if (ui.isPanning) {
+          ui.isPanning = false;
+          viewport.style.cursor = "grab";
+          persistBoardState();
+        }
+      });
+
+      window.addEventListener("touchmove", (e) => {
+        if (ui.draggingCardId && e.touches.length === 1) {
+          const t = e.touches[0];
+          const card = boardState.cards.find(c => c.id === ui.draggingCardId);
+          if (card) {
+            const wPos = clientToWorld(t.clientX, t.clientY);
+            card.x = Math.max(20, Math.min(3750, wPos.x - ui.dragOffset.x));
+            card.y = Math.max(20, Math.min(2750, wPos.y - ui.dragOffset.y));
+            const el = document.getElementById(`artifact-${card.id}`);
+            if (el) {
+              el.style.left = `${card.x}px`;
+              el.style.top = `${card.y}px`;
+            }
+            renderYarnThreads();
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener("touchend", () => {
+        if (ui.draggingCardId) {
+          ui.draggingCardId = null;
+          persistBoardState();
+        }
+      });
+
+      viewport.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        adjustZoom(e.deltaY < 0 ? 0.08 : -0.08, e.clientX, e.clientY);
+      }, { passive: false });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          cancelYarnMode();
+          closeYarnModal();
+          closeCustomConfirm();
+          closeTimeline();
+          closeRelationshipGraph();
+          closeCaseManager();
+          closeAuditTrail();
+        }
+      });
+
+      document.getElementById("caseTitleInput").addEventListener("input", persistBoardState);
+      document.getElementById("drawerSearchInput").addEventListener("input", (e) => {
+        ui.searchQuery = e.target.value;
+        renderArtifacts();
+        renderFilingDrawer();
+      });
+      ["drawerSourceFilter", "drawerConfidenceFilter", "drawerVerificationFilter", "drawerDateFrom", "drawerDateTo"]
+        .forEach(id => {
+          const element = document.getElementById(id);
+          element.addEventListener(element.tagName === "SELECT" || element.type === "date" ? "change" : "input", updateDrawerFilters);
+        });
+
+      document.getElementById("toggleDrawerBtn").addEventListener("click", () => {
+        const drawer = document.getElementById("filingDrawer");
+        drawer.classList.toggle("-ml-72");
+        drawer.classList.toggle("sm:-ml-80");
+      });
+
+      document.getElementById("caseOpsBtn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("caseOpsMenu").classList.toggle("hidden");
+      });
+
+      window.addEventListener("click", closeAllPopups);
+    }
+
+    function clientToWorld(clientX, clientY) {
+      const rect = document.getElementById("boardViewport").getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - boardState.viewport.x) / boardState.viewport.scale,
+        y: (clientY - rect.top - boardState.viewport.y) / boardState.viewport.scale
+      };
+    }
+
+    function adjustZoom(delta, pivotClientX = null, pivotClientY = null) {
+      const oldScale = boardState.viewport.scale;
+      const nextScale = Math.min(1.75, Math.max(0.35, +(oldScale + delta).toFixed(2)));
+      if (nextScale === oldScale) return;
+
+      const rect = document.getElementById("boardViewport").getBoundingClientRect();
+      const px = pivotClientX !== null ? pivotClientX - rect.left : rect.width / 2;
+      const py = pivotClientY !== null ? pivotClientY - rect.top : rect.height / 2;
+
+      boardState.viewport.x = px - ((px - boardState.viewport.x) / oldScale) * nextScale;
+      boardState.viewport.y = py - ((py - boardState.viewport.y) / oldScale) * nextScale;
+      boardState.viewport.scale = nextScale;
+
+      applyViewportTransform();
+    }
+
+    function resetBoardView() {
+      boardState.viewport = { x: 40, y: 20, scale: 0.92 };
+      applyViewportTransform();
+      persistBoardState();
+    }
+
+    function applyViewportTransform() {
+      const world = document.getElementById("boardWorld");
+      world.style.transform = `translate(${boardState.viewport.x}px, ${boardState.viewport.y}px) scale(${boardState.viewport.scale})`;
+      const readout = document.getElementById("zoomReadout");
+      if (readout) readout.textContent = `${Math.round(boardState.viewport.scale * 100)}%`;
+      renderRadarMinimap();
+    }
+
+    /**
+     * ============================================================================
+     * RADAR MINIMAP DI POJOK KANAN BAWAH
+     * ============================================================================
+     */
+    function renderRadarMinimap() {
+      const dotsBox = document.getElementById("minimapDots");
+      const rectEl = document.getElementById("minimapViewportRect");
+      const vp = document.getElementById("boardViewport");
+      if (!dotsBox || !rectEl || !vp) return;
+
+      const mapW = 144;
+      const mapH = 96;
+      const worldW = 4000;
+      const worldH = 3000;
+
+      dotsBox.innerHTML = boardState.cards.map(c => {
+        const dx = (c.x / worldW) * mapW;
+        const dy = (c.y / worldH) * mapH;
+        const color = c.type === "suspect" ? "#ef4444" : c.type === "evidence" ? "#f59e0b" : "#e7e5e4";
+        return `<div style="left:${dx}px; top:${dy}px; background:${color}" class="w-1.5 h-1.5 rounded-full absolute"></div>`;
+      }).join("");
+
+      const vpRect = vp.getBoundingClientRect();
+      const viewX = (-boardState.viewport.x / boardState.viewport.scale / worldW) * mapW;
+      const viewY = (-boardState.viewport.y / boardState.viewport.scale / worldH) * mapH;
+      const viewW = (vpRect.width / boardState.viewport.scale / worldW) * mapW;
+      const viewH = (vpRect.height / boardState.viewport.scale / worldH) * mapH;
+
+      rectEl.style.left = `${Math.max(0, viewX)}px`;
+      rectEl.style.top = `${Math.max(0, viewY)}px`;
+      rectEl.style.width = `${Math.min(mapW, viewW)}px`;
+      rectEl.style.height = `${Math.min(mapH, viewH)}px`;
+    }
+
+    function jumpFromMinimap(e) {
+      const box = document.getElementById("minimapBox").getBoundingClientRect();
+      const ratioX = (e.clientX - box.left) / box.width;
+      const ratioY = (e.clientY - box.top) / box.height;
+      const vpRect = document.getElementById("boardViewport").getBoundingClientRect();
+
+      boardState.viewport.x = vpRect.width / 2 - ratioX * 4000 * boardState.viewport.scale;
+      boardState.viewport.y = vpRect.height / 2 - ratioY * 3000 * boardState.viewport.scale;
+      applyViewportTransform();
+    }
+
+    /**
+     * ============================================================================
+     * PEMBUATAN KARTU BARU & PAPAN JALAN INSPEKTOR (CLIPBOARD RIGHT)
+     * ============================================================================
+     */
+    function createNewArtifact(type) {
+      const vpRect = document.getElementById("boardViewport").getBoundingClientRect();
+      const center = clientToWorld(vpRect.left + vpRect.width / 2, vpRect.top + vpRect.height / 2);
+
+      const defaults = {
+        suspect: {
+          title: "Subjek Tak Dikenal",
+          status: "TERSANGKA",
+          preset: "silhouette",
+          desc: "Belum teridentifikasi. Periksa rekaman CCTV sekitar lokasi."
+        },
+        evidence: {
+          title: "Temuan Barang Bukti",
+          code: "EXH-" + Math.floor(10 + Math.random() * 89),
+          preset: "fingerprint",
+          desc: "Menunggu hasil uji laboratorium forensik."
+        },
+        note: {
+          title: "CATATAN DETEKTIF",
+          noteColor: "yellow",
+          desc: "Periksa kembali alibi saksi pukul 22:00!"
+        },
+        document: {
+          title: "BERKAS INTEROGASI",
+          desc: "Subjek mengaku berada di █████ saat kejadian berlangsung."
+        },
+        map: {
+          title: "SEKTOR LOKASI BARU",
+          marker: "cross",
+          desc: "Koordinat titik temu mencurigakan."
+        }
+      };
+
+      const base = defaults[type] || defaults.note;
+      ui.topZIndex += 1;
+
+      const newCard = {
+        id: "art_" + Date.now(),
+        type,
+        ...base,
+        imageUrl: "",
+        imageHash: "",
+        eventDate: "",
+        source: "",
+        confidence: "medium",
+        verificationStatus: "unverified",
+        x: Math.max(40, Math.round(center.x - 100 + (Math.random() * 50 - 25))),
+        y: Math.max(40, Math.round(center.y - 80 + (Math.random() * 50 - 25))),
+        tilt: +(Math.random() * 5 - 2.5).toFixed(1),
+        zIndex: ui.topZIndex
+      };
+
+      boardState.cards.push(newCard);
+      recordAudit("Kartu ditambahkan", newCard.title);
+      persistBoardState();
+      renderWorkspace();
+      selectArtifact(newCard.id);
+      notifyToast("Artefak baru ditempelkan. Gunakan Papan Inspektor di kanan untuk mengedit.");
+    }
+
+    function openInspectorForCard(cardId) {
+      const card = boardState.cards.find(c => c.id === cardId);
+      if (!card) return;
+
+      const panel = document.getElementById("inspectorClipboard");
+      panel.classList.remove("hidden");
+
+      document.getElementById("inspCardId").value = card.id;
+      document.getElementById("inspTitle").value = card.title || "";
+      document.getElementById("inspDesc").value = card.desc || "";
+      document.getElementById("inspImageUrl").value = card.imageUrl || "";
+      document.getElementById("inspImageHash").value = card.imageHash || "";
+      document.getElementById("inspHashStatus").textContent = card.imageHash ? `SHA-256 tersimpan: ${card.imageHash.slice(0, 16)}…` : "Checksum belum dibuat";
+      document.getElementById("inspEventDate").value = card.eventDate || "";
+      document.getElementById("inspSource").value = card.source || "";
+      document.getElementById("inspConfidence").value = cardConfidenceLevel(card);
+      document.getElementById("inspVerification").value = cardVerificationStatus(card);
+
+      const tilt = card.tilt || 0;
+      document.getElementById("inspTilt").value = tilt;
+      document.getElementById("inspTiltLabel").textContent = `${tilt}°`;
+
+      const typeNames = {
+        suspect: "KARTU POLAROID SUBJEK",
+        evidence: "TAG BARANG BUKTI",
+        note: "CATATAN TEMPEL POST-IT",
+        document: "DOKUMEN & LAPORAN",
+        map: "PETA SEKTOR LOKASI"
+      };
+      document.getElementById("inspectorHeaderTitle").textContent = typeNames[card.type] || "DETAIL ARTEFAK";
+
+      document.getElementById("inspSuspectGroup").classList.toggle("hidden", card.type !== "suspect");
+      document.getElementById("inspEvidenceGroup").classList.toggle("hidden", card.type !== "evidence");
+      document.getElementById("inspNoteGroup").classList.toggle("hidden", card.type !== "note");
+      document.getElementById("inspMapGroup").classList.toggle("hidden", card.type !== "map");
+      document.getElementById("inspUploadGroup").classList.toggle("hidden", card.type === "note" || card.type === "document");
+      document.getElementById("redactHelperBtn").classList.toggle("hidden", card.type !== "document");
+
+      if (card.type === "suspect") {
+        document.getElementById("inspStatus").value = card.status || "TERSANGKA";
+        document.getElementById("inspSuspectPreset").value = card.preset || "detective";
+      } else if (card.type === "evidence") {
+        document.getElementById("inspCode").value = card.code || "";
+        document.getElementById("inspEvidencePreset").value = card.preset || "knife";
+      } else if (card.type === "note") {
+        setInspNoteColor(card.noteColor || "yellow");
+      } else if (card.type === "map") {
+        document.getElementById("inspMapMarker").value = card.marker || "both";
+      }
+
+      refreshInspectorThreads();
+    }
+
+    function closeInspector() {
+      document.getElementById("inspectorClipboard").classList.add("hidden");
+    }
+
+    function setInspNoteColor(color) {
+      document.getElementById("inspNoteColor").value = color;
+      document.querySelectorAll(".insp-nc").forEach(b => {
+        b.classList.toggle("ring-2", b.dataset.nc === color);
+        b.classList.toggle("ring-stone-900", b.dataset.nc === color);
+      });
+    }
+
+    function insertRedactionBar() {
+      const ta = document.getElementById("inspDesc");
+      ta.value = ta.value + (ta.value.endsWith(" ") || ta.value === "" ? "" : " ") + "█████ ";
+      ta.focus();
+    }
+
+    function handleInspectorPhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement("canvas");
+          const maxDim = 440;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          document.getElementById("inspImageUrl").value = canvas.toDataURL("image/jpeg", 0.84);
+          document.getElementById("inspImageHash").value = "";
+          const hashStatus = document.getElementById("inspHashStatus");
+          hashStatus.textContent = "Foto siap; checksum dibuat saat disimpan.";
+          hashStatus.className = "text-[9px] text-stone-600";
+          notifyToast("Foto berhasil dilampirkan. Klik 'Stempel & Simpan' untuk menerapkan.");
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeInspectorPhoto() {
+      document.getElementById("inspImageUrl").value = "";
+      document.getElementById("inspImageHash").value = "";
+      const hashStatus = document.getElementById("inspHashStatus");
+      hashStatus.textContent = "Lampiran dihapus.";
+      hashStatus.className = "text-[9px] text-stone-600";
+      notifyToast("Lampiran foto dihapus.");
+    }
+
+    async function computeImageSHA256(imageUrl) {
+      if (!imageUrl.startsWith("data:image/")) {
+        throw new Error("Checksum hanya tersedia untuk lampiran gambar lokal yang diunggah.");
+      }
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("Browser ini tidak menyediakan Web Crypto untuk SHA-256.");
+      }
+
+      const base64Start = imageUrl.indexOf(",");
+      if (base64Start < 0 || !imageUrl.slice(0, base64Start).includes(";base64")) {
+        throw new Error("Format lampiran gambar tidak didukung untuk checksum.");
+      }
+      const binary = atob(imageUrl.slice(base64Start + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function verifyInspectorImageHash() {
+      const cardId = document.getElementById("inspCardId").value;
+      const card = boardState.cards.find(item => item.id === cardId);
+      const imageUrl = document.getElementById("inspImageUrl").value;
+      if (!card || !imageUrl) {
+        notifyToast("Pilih kartu dengan lampiran gambar untuk membuat checksum.", "error");
+        return;
+      }
+
+      const status = document.getElementById("inspHashStatus");
+      status.textContent = "Menghitung SHA-256...";
+      try {
+        const digest = await computeImageSHA256(imageUrl);
+        const savedHash = card.imageUrl === imageUrl ? card.imageHash : "";
+        document.getElementById("inspImageHash").value = digest;
+        if (savedHash && savedHash !== digest) {
+          status.textContent = "Checksum berbeda; lampiran berubah.";
+          status.className = "text-[9px] text-red-700";
+          recordAudit("Verifikasi checksum gagal", card.title);
+          persistBoardState(false);
+          notifyToast("Checksum tidak cocok. Lampiran berbeda dari data saat disimpan.", "error");
+          return;
+        }
+
+        status.textContent = savedHash ? "Checksum cocok; lampiran utuh." : "Checksum dibuat; simpan kartu untuk mencatatnya.";
+        status.className = "text-[9px] text-emerald-800";
+        if (!savedHash && card.imageUrl === imageUrl) {
+          card.imageHash = digest;
+          recordAudit("Checksum dibuat", card.title);
+          persistBoardState();
+          renderWorkspace();
+        } else if (savedHash) {
+          recordAudit("Checksum diverifikasi", card.title);
+          persistBoardState(false);
+        }
+        notifyToast(savedHash ? "Integritas lampiran terverifikasi." : "Checksum SHA-256 berhasil dibuat.");
+      } catch (error) {
+        console.error("Gagal menghitung checksum lampiran:", error);
+        status.textContent = "Checksum tidak dapat dihitung.";
+        status.className = "text-[9px] text-red-700";
+        notifyToast(error.message || "Checksum lampiran gagal dihitung.", "error");
+      }
+    }
+
+    async function applyInspectorChanges(e) {
+      e.preventDefault();
+      const id = document.getElementById("inspCardId").value;
+      const card = boardState.cards.find(c => c.id === id);
+      if (!card) return;
+
+      const imageUrl = document.getElementById("inspImageUrl").value;
+      let imageHash = card.imageHash || "";
+      let checksumWarning = "";
+      if (!imageUrl) {
+        imageHash = "";
+      } else if (imageUrl.startsWith("data:image/") && (imageUrl !== card.imageUrl || !imageHash)) {
+        try {
+          imageHash = await computeImageSHA256(imageUrl);
+        } catch (error) {
+          console.error("Gagal menghitung checksum lampiran:", error);
+          imageHash = "";
+          checksumWarning = `Lampiran disimpan tanpa checksum: ${error.message}`;
+        }
+      } else if (imageUrl !== card.imageUrl) {
+        imageHash = "";
+        checksumWarning = "Lampiran eksternal disimpan tanpa checksum SHA-256.";
+      }
+
+      card.title = document.getElementById("inspTitle").value.trim() || card.title;
+      card.desc = document.getElementById("inspDesc").value.trim();
+      card.tilt = parseFloat(document.getElementById("inspTilt").value) || 0;
+      card.imageUrl = imageUrl;
+      card.imageHash = imageHash;
+      card.eventDate = document.getElementById("inspEventDate").value;
+      card.source = document.getElementById("inspSource").value.trim();
+      card.confidence = document.getElementById("inspConfidence").value;
+      card.verificationStatus = document.getElementById("inspVerification").value;
+      document.getElementById("inspImageHash").value = imageHash;
+      const hashStatus = document.getElementById("inspHashStatus");
+      hashStatus.textContent = imageHash ? `SHA-256 tersimpan: ${imageHash.slice(0, 16)}…` : "Checksum belum dibuat";
+      hashStatus.className = "text-[9px] text-stone-600";
+
+      if (card.type === "suspect") {
+        card.status = document.getElementById("inspStatus").value;
+        card.preset = document.getElementById("inspSuspectPreset").value;
+      } else if (card.type === "evidence") {
+        card.code = document.getElementById("inspCode").value.trim() || "EXH-00";
+        card.preset = document.getElementById("inspEvidencePreset").value;
+      } else if (card.type === "note") {
+        card.noteColor = document.getElementById("inspNoteColor").value;
+      } else if (card.type === "map") {
+        card.marker = document.getElementById("inspMapMarker").value;
+      }
+
+      recordAudit("Kartu diubah", card.title);
+      persistBoardState();
+      renderWorkspace();
+      notifyToast("Perubahan distempel ke papan investigasi.");
+      if (checksumWarning) notifyToast(checksumWarning, "error");
+    }
+
+    function deleteSelectedFromInspector() {
+      const id = document.getElementById("inspCardId").value;
+      if (!id) return;
+      const deletedCard = boardState.cards.find(card => card.id === id);
+      if (deletedCard) recordAudit("Kartu dihapus", deletedCard.title);
+      boardState.cards = boardState.cards.filter(c => c.id !== id);
+      boardState.connections = boardState.connections.filter(conn => conn.from !== id && conn.to !== id);
+      ui.selectedCardId = null;
+      closeInspector();
+      persistBoardState();
+      renderWorkspace();
+      notifyToast("Artefak disingkirkan dari papan.");
+    }
+
+    function refreshInspectorThreads() {
+      const list = document.getElementById("inspConnectedThreadsList");
+      if (!list || !ui.selectedCardId) return;
+
+      const related = boardState.connections.filter(
+        c => c.from === ui.selectedCardId || c.to === ui.selectedCardId
+      );
+
+      if (related.length === 0) {
+        list.innerHTML = `<div class="text-stone-500 font-typewriter italic">Belum ada benang kaitan. Klik pin merah pada kartu untuk menghubungkan.</div>`;
+        return;
+      }
+
+      list.innerHTML = related.map(conn => {
+        const otherId = conn.from === ui.selectedCardId ? conn.to : conn.from;
+        const otherCard = boardState.cards.find(c => c.id === otherId);
+        const label = conn.label ? `"${escapeHtml(conn.label)}"` : "(Tanpa label)";
+        return `
+          <div onclick="openYarnModal('${conn.id}')" class="p-1.5 bg-white/70 border border-stone-400 flex items-center justify-between cursor-pointer hover:bg-amber-100">
+            <div class="truncate pr-2">
+              <div class="font-bold text-stone-900 truncate">→ ${escapeHtml(otherCard ? otherCard.title : "Kartu")}</div>
+              <div class="font-mono-tech text-[9px] text-stone-600 truncate">${label}</div>
+            </div>
+            <span class="font-mono-tech text-[9px] text-red-800 font-bold">EDIT</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /**
+     * ============================================================================
+     * LACI ARSIP MANILA (LEFT DRAWER)
+     * ============================================================================
+     */
+    function setIndexTab(tab) {
+      ui.activeIndexTab = tab;
+      document.querySelectorAll(".index-tab-btn").forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.className = "index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#dfd0b2] text-[#1f1810] border-b-2 border-red-700";
+        } else {
+          btn.className = "index-tab-btn py-1 text-[10px] font-mono-tech font-bold rounded-t-sm bg-[#2c221a] text-[#b8a692] hover:bg-[#3a2d23]";
+        }
+      });
+      renderArtifacts();
+      renderFilingDrawer();
+    }
+
+    function renderFilingDrawer() {
+      const container = document.getElementById("filingListContainer");
+      if (!container) return;
+      container.innerHTML = "";
+
+      if (ui.activeIndexTab === "connections") {
+        const filteredConnections = boardState.connections.filter(conn => {
+          const first = boardState.cards.find(card => card.id === conn.from);
+          const second = boardState.cards.find(card => card.id === conn.to);
+          return (first && matchesCardFilters(first, ui.searchQuery)) ||
+            (second && matchesCardFilters(second, ui.searchQuery));
+        });
+        if (filteredConnections.length === 0) {
+          container.innerHTML = `<div class="text-center py-8 font-typewriter text-xs text-[#7c6a58]">Belum ada benang kaitan terpasang.</div>`;
+          return;
+        }
+        filteredConnections.forEach(conn => {
+          const c1 = boardState.cards.find(c => c.id === conn.from);
+          const c2 = boardState.cards.find(c => c.id === conn.to);
+          const item = document.createElement("div");
+          item.className = "p-2.5 bg-[#241c15] hover:bg-[#30251c] border border-[#453629] cursor-pointer transition";
+          item.innerHTML = `
+            <div class="flex items-center justify-between text-[9px] font-mono-tech text-amber-400 mb-1">
+              <span>BENANG ${(YARN_STYLES[conn.color]?.name || "MERAH").toUpperCase()}</span>
+              <span>[EDIT]</span>
+            </div>
+            <div class="font-typewriter text-xs text-[#efe6d5] truncate">${escapeHtml(c1?.title || "?")}</div>
+            <div class="font-typewriter text-xs text-[#efe6d5] truncate">↔ ${escapeHtml(c2?.title || "?")}</div>
+            ${conn.label ? `<div class="mt-1 inline-block masking-tape px-1.5 text-xs font-hand text-stone-900 font-bold">${escapeHtml(conn.label)}</div>` : ""}
+          `;
+          item.addEventListener("click", () => openYarnModal(conn.id));
+          container.appendChild(item);
+        });
+        return;
+      }
+
+      const filtered = boardState.cards.filter(card => {
+        const matchTab = ui.activeIndexTab === "all" || card.type === ui.activeIndexTab;
+        return matchTab && matchesCardFilters(card, ui.searchQuery);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 font-typewriter text-xs text-[#7c6a58]">Arsip tidak ditemukan.</div>`;
+        return;
+      }
+
+      filtered.forEach(card => {
+        const isSel = ui.selectedCardId === card.id;
+        const item = document.createElement("div");
+        item.className = `p-2.5 border transition cursor-pointer ${
+          isSel ? "bg-[#dfd0b2] text-[#1f1810] border-red-700" : "bg-[#241c15] hover:bg-[#2f241b] text-[#e7e2d8] border-[#423427]"
+        }`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between text-[9px] font-mono-tech uppercase opacity-75 mb-0.5">
+            <span>${card.type === "suspect" ? (card.status || "SUBJEK") : card.type}</span>
+            <span>#${card.id.slice(-3)}</span>
+          </div>
+          <div class="font-typewriter text-xs font-bold truncate">${escapeHtml(card.title)}</div>
+          ${card.desc ? `<div class="font-typewriter text-[10px] opacity-80 truncate mt-0.5">${escapeHtml(card.desc)}</div>` : ""}
+        `;
+        item.addEventListener("click", () => {
+          const vpRect = document.getElementById("boardViewport").getBoundingClientRect();
+          boardState.viewport.x = vpRect.width / 2 - (card.x + 110) * boardState.viewport.scale;
+          boardState.viewport.y = vpRect.height / 2 - (card.y + 90) * boardState.viewport.scale;
+          applyViewportTransform();
+          selectArtifact(card.id);
+        });
+        container.appendChild(item);
+      });
+    }
+
+    function updateDrawerCounters() {
+      document.getElementById("statsFilesText").textContent = `${boardState.cards.length} BERKAS ARSIP`;
+      document.getElementById("statsThreadsText").textContent = `${boardState.connections.length} BENANG KAITAN`;
+    }
+
+    /**
+     * ============================================================================
+     * MODAL EDIT BENANG & SELOTIP
+     * ============================================================================
+     */
+    function openYarnModal(yarnId) {
+      const conn = boardState.connections.find(c => c.id === yarnId);
+      if (!conn) return;
+      document.getElementById("editYarnId").value = conn.id;
+      document.getElementById("yarnTapeLabelInput").value = conn.label || "";
+      document.getElementById("yarnTemporalOrder").value = conn.temporalOrder || "none";
+      const fromCard = boardState.cards.find(card => card.id === conn.from);
+      const toCard = boardState.cards.find(card => card.id === conn.to);
+      document.getElementById("yarnTemporalHelp").textContent =
+        `Pertama: ${fromCard?.title || "kartu"} · Kedua: ${toCard?.title || "kartu"}`;
+      document.querySelectorAll('input[name="yarnColorChoice"]').forEach(r => {
+        r.checked = r.value === (conn.color || "red");
+      });
+      document.getElementById("yarnEditModal").classList.remove("hidden");
+    }
+
+    function closeYarnModal() {
+      document.getElementById("yarnEditModal").classList.add("hidden");
+    }
+
+    function saveYarnModal(e) {
+      e.preventDefault();
+      const id = document.getElementById("editYarnId").value;
+      const conn = boardState.connections.find(c => c.id === id);
+      if (conn) {
+        conn.label = document.getElementById("yarnTapeLabelInput").value.trim();
+        conn.temporalOrder = document.getElementById("yarnTemporalOrder").value;
+        const checked = document.querySelector('input[name="yarnColorChoice"]:checked');
+        if (checked) conn.color = checked.value;
+        recordAudit("Kaitan diperbarui", conn.label || `${conn.from} ↔ ${conn.to}`);
+        persistBoardState();
+        renderWorkspace();
+        notifyToast("Label selotip benang diperbarui.");
+      }
+      closeYarnModal();
+    }
+
+    function cutYarnFromModal() {
+      const id = document.getElementById("editYarnId").value;
+      const connection = boardState.connections.find(c => c.id === id);
+      if (connection) recordAudit("Kaitan dihapus", connection.label || `${connection.from} ↔ ${connection.to}`);
+      boardState.connections = boardState.connections.filter(c => c.id !== id);
+      persistBoardState();
+      renderWorkspace();
+      closeYarnModal();
+      notifyToast("Benang kaitan digunting.");
+    }
+
+    /**
+     * ============================================================================
+     * MODE SOROT (SPOTLIGHT) & MODE PERMUKAAN PAPAN
+     * ============================================================================
+     */
+    function toggleSpotlightMode() {
+      ui.spotlightMode = !ui.spotlightMode;
+      const btn = document.getElementById("spotlightToolBtn");
+      const banner = document.getElementById("spotlightBanner");
+
+      if (ui.spotlightMode) {
+        btn.classList.add("border-amber-400", "bg-amber-950/70");
+        banner.classList.remove("hidden");
+        if (!ui.selectedCardId && boardState.cards.length > 0) {
+          ui.selectedCardId = boardState.cards[0].id;
+        }
+      } else {
+        btn.classList.remove("border-amber-400", "bg-amber-950/70");
+        banner.classList.add("hidden");
+      }
+      renderWorkspace();
+    }
+
+    function toggleSurfaceMode() {
+      boardState.surface = boardState.surface === "cork" ? "darkroom" : "cork";
+      applySurfaceMode(boardState.surface);
+      persistBoardState();
+    }
+
+    function applySurfaceMode(mode) {
+      const vp = document.getElementById("boardViewport");
+      const lamp = document.getElementById("lampLightingLayer");
+      const dot = document.getElementById("lampDot");
+      const label = document.getElementById("lampLabel");
+
+      if (mode === "darkroom") {
+        vp.classList.remove("surface-cork");
+        vp.classList.add("surface-darkroom");
+        lamp.classList.remove("desk-lamp-overlay");
+        lamp.classList.add("darkroom-lamp-overlay");
+        dot.className = "w-2.5 h-2.5 rounded-full bg-red-600";
+        label.textContent = "KAMAR GELAP";
+      } else {
+        vp.classList.remove("surface-darkroom");
+        vp.classList.add("surface-cork");
+        lamp.classList.remove("darkroom-lamp-overlay");
+        lamp.classList.add("desk-lamp-overlay");
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400";
+        label.textContent = "MEJA GABUS";
+      }
+    }
+
+    /**
+     * ============================================================================
+     * EKSPOR / IMPOR JSON, SNAPSHOT PNG & RESET PAPAN
+     * ============================================================================
+     */
+    function openTimeline() {
+      const entries = document.getElementById("timelineEntries");
+      const sortedCards = [...boardState.cards].sort((a, b) => {
+        if (!a.eventDate) return b.eventDate ? 1 : 0;
+        if (!b.eventDate) return -1;
+        return a.eventDate.localeCompare(b.eventDate);
+      });
+      renderTimelineWarnings();
+
+      if (!sortedCards.length) {
+        entries.innerHTML = `<p class="text-sm text-stone-400">Belum ada kartu pada papan.</p>`;
+      } else {
+        entries.innerHTML = sortedCards.map(card => `
+          <button type="button" data-card-id="${escapeHtml(card.id)}"
+            class="w-full text-left p-3 bg-[#292019] border border-[#4a3b2c] hover:border-amber-500 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-amber-100">${escapeHtml(card.title || "Tanpa judul")}</span>
+              <span class="text-[11px] text-amber-300">${escapeHtml(formatEventDate(card.eventDate))}</span>
+            </div>
+            <p class="mt-1 text-[11px] text-stone-300">${escapeHtml(card.desc || "Tidak ada catatan.")}</p>
+            <p class="mt-1 text-[10px] text-stone-400">
+              ${escapeHtml(card.source ? "Sumber: " + card.source : "Sumber belum dicatat")}
+              · ${escapeHtml(confidenceLabel(cardConfidenceLevel(card)))}
+              · ${escapeHtml(verificationLabel(card))}
+            </p>
+          </button>
+        `).join("");
+        entries.querySelectorAll("[data-card-id]").forEach(button => {
+          button.addEventListener("click", () => {
+            const cardId = button.dataset.cardId;
+            closeTimeline();
+            selectArtifact(cardId);
+          });
+        });
+      }
+
+      document.getElementById("timelineModal").classList.remove("hidden");
+    }
+
+    function renderTimelineWarnings() {
+      const container = document.getElementById("timelineWarnings");
+      const warnings = boardState.connections.flatMap(connection => {
+        if (!connection.temporalOrder || connection.temporalOrder === "none") return [];
+        const from = boardState.cards.find(card => card.id === connection.from);
+        const to = boardState.cards.find(card => card.id === connection.to);
+        if (!from || !to) return [];
+        const expected = connection.temporalOrder === "from-before-to" ? "sebelum" : "setelah";
+        if (!from.eventDate || !to.eventDate) {
+          return [`Urutan ${escapeHtml(from.title)} ${expected} ${escapeHtml(to.title)} sudah ditandai, tetapi waktu salah satu kartu belum dicatat.`];
+        }
+
+        const fromTime = new Date(from.eventDate).getTime();
+        const toTime = new Date(to.eventDate).getTime();
+        if (!Number.isFinite(fromTime) || !Number.isFinite(toTime)) {
+          return [`Urutan ${escapeHtml(from.title)} dan ${escapeHtml(to.title)} ditandai, tetapi salah satu waktu tidak valid.`];
+        }
+        const conflict = connection.temporalOrder === "from-before-to"
+          ? fromTime >= toTime
+          : fromTime <= toTime;
+        return conflict
+          ? [`Kemungkinan konflik: ${escapeHtml(from.title)} harus terjadi ${expected} ${escapeHtml(to.title)}, tetapi waktunya menunjukkan sebaliknya.`]
+          : [];
+      });
+
+      container.classList.toggle("hidden", warnings.length === 0);
+      container.innerHTML = warnings.length
+        ? `<strong>Perlu ditinjau (${warnings.length}):</strong>${warnings.map(warning => `<p>${warning}</p>`).join("")}`
+        : "";
+    }
+
+    function closeTimeline() {
+      document.getElementById("timelineModal").classList.add("hidden");
+    }
+
+    function openRelationshipGraph() {
+      const graph = document.getElementById("relationshipGraph");
+      if (!boardState.cards.length) {
+        graph.innerHTML = `<p class="p-8 text-center text-stone-400">Belum ada kartu untuk ditampilkan.</p>`;
+        document.getElementById("graphModal").classList.remove("hidden");
+        return;
+      }
+
+      const centerX = 500;
+      const centerY = 340;
+      const radius = Math.min(255, 120 + boardState.cards.length * 12);
+      const positions = new Map();
+      boardState.cards.forEach((card, index) => {
+        const angle = boardState.cards.length === 1
+          ? -Math.PI / 2
+          : (index / boardState.cards.length) * Math.PI * 2 - Math.PI / 2;
+        positions.set(card.id, {
+          x: centerX + Math.cos(angle) * radius,
+          y: centerY + Math.sin(angle) * radius
+        });
+      });
+
+      const edgeMarkup = boardState.connections.map(connection => {
+        const from = positions.get(connection.from);
+        const to = positions.get(connection.to);
+        if (!from || !to) return "";
+        const color = YARN_STYLES[connection.color]?.stroke || "#a8a29e";
+        const label = (connection.label || "").slice(0, 34);
+        return `
+          <g>
+            <line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="${color}" stroke-width="3" opacity="0.8" />
+            ${label ? `<text x="${(from.x + to.x) / 2}" y="${(from.y + to.y) / 2 - 7}" text-anchor="middle" fill="#f5e8d4" font-size="12">${escapeHtml(label)}</text>` : ""}
+          </g>
+        `;
+      }).join("");
+      const typeColors = {
+        suspect: "#b91c1c",
+        evidence: "#b45309",
+        note: "#a16207",
+        document: "#57534e",
+        map: "#1d4ed8"
+      };
+      const nodeMarkup = boardState.cards.map(card => {
+        const point = positions.get(card.id);
+        const title = (card.title || "Tanpa judul").slice(0, 24);
+        return `
+          <g data-card-id="${escapeHtml(card.id)}" tabindex="0" role="button" aria-label="Buka ${escapeHtml(card.title)}" style="cursor:pointer">
+            <rect x="${point.x - 86}" y="${point.y - 28}" width="172" height="56" rx="8"
+              fill="${typeColors[card.type] || "#44403c"}" stroke="#f5e8d4" stroke-width="1.5" />
+            <text x="${point.x}" y="${point.y - 3}" text-anchor="middle" fill="white" font-size="13" font-weight="700">${escapeHtml(title)}</text>
+            <text x="${point.x}" y="${point.y + 16}" text-anchor="middle" fill="#f5e8d4" font-size="10">${escapeHtml(card.type.toUpperCase())}</text>
+          </g>
+        `;
+      }).join("");
+
+      graph.innerHTML = `<svg viewBox="0 0 1000 680" class="min-w-[700px] w-full h-auto" role="img" aria-label="Graf hubungan kartu kasus">${edgeMarkup}${nodeMarkup}</svg>`;
+      graph.querySelectorAll("[data-card-id]").forEach(node => {
+        const openCard = () => {
+          const cardId = node.dataset.cardId;
+          closeRelationshipGraph();
+          selectArtifact(cardId);
+        };
+        node.addEventListener("click", openCard);
+        node.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openCard();
+          }
+        });
+      });
+      document.getElementById("graphModal").classList.remove("hidden");
+    }
+
+    function closeRelationshipGraph() {
+      document.getElementById("graphModal").classList.add("hidden");
+    }
+
+    function printCaseReport() {
+      const reportWindow = window.open("", "_blank");
+      if (!reportWindow) {
+        notifyToast("Popup diblokir browser. Izinkan popup untuk mencetak laporan.", "error");
+        return;
+      }
+
+      const cardSections = boardState.cards.map(card => {
+        const connections = boardState.connections
+          .filter(connection => connection.from === card.id || connection.to === card.id)
+          .map(connection => {
+            const otherId = connection.from === card.id ? connection.to : connection.from;
+            const other = boardState.cards.find(item => item.id === otherId);
+            return other ? other.title + (connection.label ? ` — ${connection.label}` : "") : "";
+          })
+          .filter(Boolean);
+        return `
+          <article class="card">
+            <h2>${escapeHtml(card.title || "Tanpa judul")}</h2>
+            <p class="meta">${escapeHtml(card.type.toUpperCase())} · ${escapeHtml(formatEventDate(card.eventDate))} · ${escapeHtml(confidenceLabel(cardConfidenceLevel(card)))} · ${escapeHtml(verificationLabel(card))}</p>
+            ${card.imageUrl ? `<img src="${escapeHtml(card.imageUrl)}" alt="Lampiran ${escapeHtml(card.title)}">` : ""}
+            <p>${escapeHtml(card.desc || "Tidak ada catatan.")}</p>
+            <p><strong>Sumber:</strong> ${escapeHtml(card.source || "Belum dicatat")}</p>
+            <p><strong>Verifikasi:</strong> ${escapeHtml(verificationLabel(card))}</p>
+            ${card.imageHash ? `<p><strong>SHA-256:</strong> <code>${escapeHtml(card.imageHash)}</code></p>` : ""}
+            <p><strong>Kaitan:</strong> ${escapeHtml(connections.join("; ") || "Tidak ada kaitan")}</p>
+          </article>
+        `;
+      }).join("");
+      const auditSection = auditTrail.length
+        ? `<section class="audit"><h2>Jejak Perubahan</h2>${auditTrail.map(entry => `
+            <p><strong>${escapeHtml(new Date(entry.at).toLocaleString("id-ID"))} · ${escapeHtml(entry.action)}:</strong> ${escapeHtml(entry.detail)}</p>
+          `).join("")}</section>`
+        : "";
+
+      let printStarted = false;
+      const startPrint = () => {
+        if (printStarted || reportWindow.closed) return;
+        printStarted = true;
+        reportWindow.focus();
+        reportWindow.print();
+      };
+      reportWindow.addEventListener("load", startPrint, { once: true });
+      reportWindow.document.write(`<!doctype html>
+        <html lang="id"><head><meta charset="utf-8"><title>${escapeHtml(boardState.caseTitle)}</title>
+        <style>
+          body{font:14px Arial,sans-serif;color:#222;max-width:900px;margin:32px auto;padding:0 20px}
+          h1{border-bottom:2px solid #7f1d1d;padding-bottom:10px}
+          .card{padding:14px 0;border-bottom:1px solid #bbb;break-inside:avoid}
+          .card h2{margin:0 0 6px}.meta{color:#555;font-size:12px}
+          .audit{margin-top:24px;border-top:2px solid #7f1d1d;padding-top:12px}
+          .audit p{font-size:11px}
+          img{max-width:240px;max-height:180px;object-fit:contain}
+          @media print{body{margin:0 auto}.card{break-inside:avoid}}
+        </style></head><body>
+        <h1>${escapeHtml(boardState.caseTitle || "Laporan Investigasi")}</h1>
+        <p>Dibuat: ${escapeHtml(new Date().toLocaleString("id-ID"))} · ${boardState.cards.length} kartu · ${boardState.connections.length} kaitan</p>
+        ${cardSections || "<p>Belum ada data pada kasus ini.</p>"}
+        ${auditSection}
+        </bo${"dy"}></html>`);
+      reportWindow.document.close();
+      setTimeout(startPrint, 1000);
+    }
+
+    function exportCaseJSON() {
+      recordAudit("Kasus diekspor", "Berkas JSON dibuat");
+      persistBoardState();
+      const exportData = { ...boardState, caseId: activeCaseId, auditTrail };
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "berkas_investigasi_noir.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      notifyToast("Berkas kasus (.JSON) diunduh.");
+    }
+
+    function importCaseJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(evt) {
+        try {
+          const data = JSON.parse(evt.target.result);
+          if (isValidCaseData(data)) {
+            const importedState = { ...data };
+            delete importedState.caseId;
+            delete importedState.auditTrail;
+            importedState.cards.forEach(normalizeCardMetadata);
+            let checksumSkipped = false;
+            for (const card of importedState.cards) {
+              if (card.imageUrl && card.imageUrl.startsWith("data:image/") && !card.imageHash) {
+                try {
+                  card.imageHash = await computeImageSHA256(card.imageUrl);
+                } catch (error) {
+                  checksumSkipped = true;
+                  console.error("Checksum lampiran impor tidak dapat dibuat:", error);
+                }
+              }
+            }
+
+            if (Array.isArray(data.auditTrail)) {
+              auditTrail = data.auditTrail
+                .filter(entry => entry && typeof entry.at === "string" && typeof entry.action === "string" && typeof entry.detail === "string")
+                .slice(0, AUDIT_LIMIT);
+            }
+            boardState = importedState;
+            ui.selectedCardId = null;
+            closeInspector();
+            document.getElementById("caseTitleInput").value = boardState.caseTitle || "BERKAS IMPOR";
+            applySurfaceMode(boardState.surface || "cork");
+            applyViewportTransform();
+            recordAudit("Kasus diimpor", file.name);
+            persistBoardState();
+            renderWorkspace();
+            notifyToast("Berkas kasus berhasil dimuat ke meja!");
+            if (checksumSkipped) {
+              notifyToast("Sebagian lampiran impor belum memiliki checksum; verifikasi manual dari inspektor.", "error");
+            }
+          } else {
+            notifyToast("Struktur berkas kasus tidak valid.", "error");
+          }
+        } catch (err) {
+          notifyToast("Gagal membaca berkas JSON.", "error");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    }
+
+    function isValidCaseData(data) {
+      const cardTypes = ["suspect", "evidence", "note", "document", "map"];
+      return Boolean(
+        data &&
+        Array.isArray(data.cards) &&
+        Array.isArray(data.connections) &&
+        data.cards.every(card =>
+          card &&
+          typeof card.id === "string" &&
+          typeof card.title === "string" &&
+          cardTypes.includes(card.type)
+        ) &&
+        data.connections.every(connection =>
+          connection &&
+          typeof connection.id === "string" &&
+          typeof connection.from === "string" &&
+          typeof connection.to === "string"
+        )
+      );
+    }
+
+    function exportBoardSnapshot() {
+      notifyToast("Mengambil foto papan investigasi...");
+      const vp = document.getElementById("boardViewport");
+      html2canvas(vp, {
+        backgroundColor: boardState.surface === "darkroom" ? "#130b0b" : "#8f6239",
+        scale: 1.5,
+        useCORS: true
+      }).then(canvas => {
+        const a = document.createElement("a");
+        a.download = "foto_papan_investigasi.png";
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+        notifyToast("Foto papan (.PNG) berhasil disimpan!");
+      });
+    }
+
+    function confirmWipeBoard() {
+      document.getElementById("confirmBoxTitle").textContent = "BERSIHKAN SELURUH MEJA INVESTIGASI?";
+      document.getElementById("confirmBoxBody").textContent = "Semua foto Polaroid, barang bukti, dokumen laporan, dan benang kaitan akan disingkirkan dari papan.";
+      document.getElementById("confirmBoxActionBtn").onclick = () => {
+        recordAudit("Papan dibersihkan", `${boardState.cards.length} kartu dan ${boardState.connections.length} kaitan dihapus`);
+        boardState.cards = [];
+        boardState.connections = [];
+        ui.selectedCardId = null;
+        closeInspector();
+        persistBoardState();
+        renderWorkspace();
+        closeCustomConfirm();
+        notifyToast("Meja investigasi telah dibersihkan.");
+      };
+      document.getElementById("customConfirmModal").classList.remove("hidden");
+    }
+
+    function closeCustomConfirm() {
+      document.getElementById("customConfirmModal").classList.add("hidden");
+    }
+
+    function closeAllPopups() {
+      document.getElementById("caseOpsMenu").classList.add("hidden");
+    }
+
+    function notifyToast(msg, type = "info") {
+      const stack = document.getElementById("toastStack");
+      const el = document.createElement("div");
+      const border = type === "error" ? "border-red-600 text-red-200" : "border-amber-500/80 text-amber-100";
+      el.className = `label-maker-strip px-4 py-1.5 text-[11px] font-mono-tech shadow-2xl border ${border} transition-all duration-300`;
+      el.textContent = msg;
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function escapeHtml(text) {
+      if (!text) return "";
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
