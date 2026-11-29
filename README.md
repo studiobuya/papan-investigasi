@@ -1,3 +1,5 @@
+<img width="1366" height="645" alt="Papan Investigasi" src="https://github.com/user-attachments/assets/4244ee06-5eaa-4ac0-98a5-cb6d7ecc83ae" />
+
 # NOIR-CASE OS — Papan Investigasi Unit Khusus
 
 Aplikasi papan investigasi (*detective investigation board*) interaktif berbasis web bertema *noir* dan forensik yang dibuat oleh **studiobuya**. Seluruh tampilan, logika aplikasi, ilustrasi vektor prosedural, dan manajemen basis data lokal dikemas dalam satu file HTML mandiri (`papaninvestigasi.html`) tanpa membutuhkan server backend.
