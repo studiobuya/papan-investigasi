@@ -75,7 +75,7 @@ Aplikasi ini tidak memerlukan proses instalasi atau *build*.
 1. Unduh atau *clone* repositori ini:
 
    ```bash
-   git clone https://github.com/username-anda/nama-repositori-anda.git
+   https://studiobuya.github.io/papan-investigasi/
    ```
 
 2. Buka file `papaninvestigasi.html` langsung menggunakan browser modern (Chrome, Edge, Firefox, atau Safari).
